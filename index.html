@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geo Group · Ž. ū. sklypai urbanizuojamose teritorijose</title>
+<meta name="description" content="Žemės ūkio paskirties sklypų, patenkančių į Vilniaus m. ir Vilniaus r. bendrųjų planų urbanizuotas ir urbanizuojamas teritorijas, paieška">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f3a44'/%3E%3Cpath d='M8 23 L13 9 L24 12 L21 23 Z' fill='%23f59e0b' stroke='%237bd4ba' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/proj4@2.11.0/dist/proj4.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatbush@4.4.0/flatbush.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#eef3f3;--panel:#fff;--ink:#14272c;--muted:#5d7277;--line:#d6e1e2;--brand:#0f3a44;--acc:#0e7c66;--warn:#b45309;--hit:#f59e0b;--font:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:13px/1.4 var(--font);color:var(--ink);background:var(--bg)}
+#app{display:grid;grid-template-columns:380px 1fr;height:100%}
+#side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+header{background:var(--brand);color:#fff;padding:10px 14px}
+header b{font-size:14px}header small{display:block;opacity:.75;font-size:11px}
+.sec{padding:10px 14px;border-bottom:1px solid var(--line)}
+.sec h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+label{cursor:pointer}
+.zl{max-height:150px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:4px 6px;margin-top:4px;display:none}
+.zl.open{display:block}
+.zl label{display:flex;gap:6px;align-items:flex-start;padding:1px 0;font-size:12px}
+.zl i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-top:3px;flex:none}
+.lnk{color:var(--acc);cursor:pointer;font-size:12px;text-decoration:underline}
+input[type=number],input[type=search]{width:80px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inherit}
+input[type=search]{width:100%}
+button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 10px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+#bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:8px}
+#bar div{height:100%;width:0;background:var(--acc);transition:width .2s}
+#status{font-size:12px;color:var(--muted);margin-top:4px;min-height:17px}
+#sum{font-size:12px;margin-bottom:6px}
+#list{flex:1;overflow:auto;min-height:0}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{position:sticky;top:0;background:#f5f8f8;text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap}
+td{padding:4px 6px;border-bottom:1px solid #edf2f2;vertical-align:top}
+tr:hover td{background:#fff7e6;cursor:pointer}
+tr.sel td{background:#fde68a}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.mono{font-family:ui-monospace,Consolas,monospace}
+#map{height:100%}
+.note{font-size:11px;color:var(--muted)}
+.pp b{font-size:13px}.pp table td{padding:1px 4px;border:0}
+.pp a{color:var(--acc)}
+.leg{background:#fff;padding:6px 8px;border-radius:6px;box-shadow:0 1px 4px #0003;font-size:11px;line-height:1.5}
+.leg i{display:inline-block;width:12px;height:12px;vertical-align:-2px;margin-right:4px;border-radius:2px}
+@media(max-width:800px){#app{grid-template-columns:1fr;grid-template-rows:55% 45%}#side{order:2}}
+</style>
+</head>
+<body>
+<div id="app">
+ <aside id="side">
+  <header><b>Žemės ūkio sklypai urbanizuojamose teritorijose</b><small>Geo Group · v1.0 · Vilniaus m. ir Vilniaus r. bendrieji planai · vieši duomenys</small></header>
+
+  <div class="sec">
+   <h3>1. Bendrieji planai ir zonos</h3>
+   <div class="row"><label><input type="checkbox" id="useCity" checked> <b>Vilniaus m. BP</b> (2021, T00086338)</label> <span class="lnk" data-t="zCity">zonos ▾</span></div>
+   <div class="zl" id="zCity"></div>
+   <div class="row" style="margin-top:6px"><label><input type="checkbox" id="useDist" checked> <b>Vilniaus r. BP</b> (2009, T00049272)</label> <span class="lnk" data-t="zDist">zonos ▾</span></div>
+   <div class="zl" id="zDist"></div>
+   <div class="note" style="margin-top:4px">Pagal nutylėjimą: miesto visos U_ (urbanizuotų / urbanizuojamų) zonos, rajono – „U“ ir „Ug“ zonos.</div>
+  </div>
+
+  <div class="sec">
+   <h3>2. Paieška</h3>
+   <div class="row">
+    <label>Sklypo dalis zonoje ≥ <input type="number" id="minPct" value="50" min="0" max="100" step="5"> %</label>
+    <label>Plotas ≥ <input type="number" id="minHa" value="0" min="0" step="0.1"> ha</label>
+   </div>
+   <div class="row" style="margin-top:8px">
+    <button class="pri" id="runBtn">Ieškoti visoje teritorijoje</button>
+    <button id="viewBtn" title="Greita paieška tik matomame žemėlapio lange">Tik ekrane</button>
+    <button id="stopBtn" disabled>Stabdyti</button>
+   </div>
+   <div id="bar"><div></div></div>
+   <div id="status">Pasirinkite zonas ir spauskite „Ieškoti“.</div>
+  </div>
+
+  <div class="sec">
+   <div id="sum"></div>
+   <div class="row">
+    <input type="search" id="q" placeholder="Filtras: kadastro Nr., seniūnija, zona…">
+   </div>
+   <div class="row" style="margin-top:6px">
+    <button id="xlsxBtn" disabled>.xlsx</button>
+    <button id="gjBtn" disabled>.geojson</button>
+    <button id="kmlBtn" disabled>.kml</button>
+    <button id="csvBtn" disabled>.csv</button>
+   </div>
+  </div>
+  <div id="list"></div>
+ </aside>
+ <main id="map"></main>
+</div>
+
+<script>
+'use strict';
+/* ============================== šaltiniai ============================== */
+const SRC={
+ parcels:'https://maps.planuojustatau.lt/arcgis/rest/services/map/sklypai/MapServer',
+ city:'https://atviras.vplanas.lt/arcgis/rest/services/mapA4/Bendrasis_planas/MapServer/11',
+ dist:'https://tpdr.planuojustatau.lt/arcgis/rest/services/duomenu_viesinimas/sprendiniai/MapServer/208',
+ ortho:'https://www.geoportal.lt/mapproxy/nzt_ort10lt_2024_2026/MapServer',
+ topo:'https://www.geoportal.lt/mapproxy/tiiis_topo/MapServer'
+};
+const CITY_ZONES=[
+ ['U_GG_E_F','Ekstensyvaus užstatymo gyvenamoji zona','#f6e58d'],
+ ['U_GG_M_F','Mažo užstatymo intensyvumo gyvenamoji zona','#f9ca24'],
+ ['U_GG_V_F','Vidutinio užstatymo intensyvumo gyvenamoji zona','#f0932b'],
+ ['U_GG_I_F','Intensyvaus užstatymo gyvenamoji zona','#eb4d4b'],
+ ['U_GG_F','Gyvenamoji zona','#f8b739'],
+ ['U_GC_F','Centrų zona','#be2edd'],
+ ['U_GC_P_F','Pagrindinio centro zona','#a01ab5'],
+ ['U_GC_R_F','Miesto dalies centro zona','#d36ee6'],
+ ['U_SK_F','Specializuotų kompleksų zona','#7f8fa6'],
+ ['U_KD_F','Paslaugų zona','#e056fd'],
+ ['U_SB_F','Sodininkų bendrijų zona','#badc58'],
+ ['U_PS_F','Pramonės ir sandėliavimo zona','#95a5a6'],
+ ['U_II_F','Inžinerinės infrastruktūros zona','#7ed6df'],
+ ['U_IK_F','Inžinerinės infrastruktūros koridorių zona','#c7ecee'],
+ ['U_VV_F','Vandenviečių zona','#22a6b3'],
+ ['U_BZ_F','Bendro naudojimo erdvių, atskirųjų želdynų zona','#6ab04c'],
+ ['U_BZ_I_F','Intensyviai naudojamų želdynų zona','#6ab04c'],
+ ['U_BZ_E_F','Ekstensyviai naudojamų želdynų zona','#9fd18b'],
+ ['ZU_F','Žemės ūkio teritorijų zona','#dff9c4',1],
+ ['MI_F','Miškų ir miškingų teritorijų zona','#2d8a4e',1],
+ ['C_F','Konservacinės teritorijos zona','#c8a2c8',1],
+ ['H_F','Vandenų zona','#74b9ff',1]
+];
+/* Vilniaus r. BP 2009 žemės naudojimo funkcinių zonų žymenys (laukas NR) */
+const DIST_ZONES=[
+ ['U','U zona (urbanizuotos / urbanizuojamos teritorijos)','#f0932b'],
+ ['Ug','Ug zona','#f9ca24'],
+ ['ZRg','ZRg zona','#c7e9a0',1],['ZR','ZR zona','#d9f0b6',1],['Zg','Zg zona','#e5f5c8',1],['Z','Z zona','#eef8dc',1],
+ ['ZKg','ZKg zona','#d0e8a8',1],['ZK','ZK zona','#dcefbf',1],
+ ['M','M zona','#2d8a4e',1],['M1','M1 zona','#3c9a5e',1],['MR','MR zona','#58b07a',1],['MN','MN zona','#7cc596',1],
+ ['S','S zona','#c8a2c8',1],['Hg','Hg zona','#74b9ff',1]
+];
+const LKS='+proj=tmerc +lat_0=0 +lon_0=24 +k=0.9998 +x_0=500000 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs';
+const OLD_MAP='https://uabgeogroup-svg.github.io/sklypu-zemelapis/?sklypas=';
+
+/* ============================== pagalbinės ============================== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const nf=(v,d=2)=>Number.isFinite(v)?v.toLocaleString('lt-LT',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function toLL(x,y){const [lng,lat]=proj4(LKS,'EPSG:4326',[x,y]);return [lat,lng]}
+function toLKS(lat,lng){return proj4('EPSG:4326',LKS,[lng,lat])}
+
+function jsonp(url,timeoutMs=45000){return new Promise((resolve,reject)=>{
+ const name='ggcb'+Math.random().toString(36).slice(2);const s=document.createElement('script');
+ const t=setTimeout(()=>done(new Error('Šaltinis neatsakė laiku')),timeoutMs);
+ function done(err,data){clearTimeout(t);window[name]=()=>{};setTimeout(()=>{delete window[name]},60000);s.remove();err?reject(err):resolve(data)}
+ window[name]=d=>done(null,d);s.onerror=()=>done(new Error('Šaltinis nepasiekiamas'));
+ s.src=url+(url.includes('?')?'&':'?')+'callback='+name;document.head.appendChild(s)})}
+async function query(layerUrl,params,tries=3){
+ const u=layerUrl+'/query?'+new URLSearchParams({f:'json',...params});
+ for(let i=1;;i++){try{const d=await jsonp(u);if(d.error)throw new Error(d.error.message||'Užklausos klaida');return d}catch(e){if(i>=tries)throw e;await sleep(800*i)}}}
+async function queryAll(layerUrl,params,page){
+ const out=[];for(let off=0;;off+=page){if(stopFlag)throw new Error('Sustabdyta');
+  const d=await query(layerUrl,{...params,resultOffset:off,resultRecordCount:page});
+  out.push(...(d.features||[]));if(!d.exceededTransferLimit&&(d.features||[]).length<page)break}
+ return out}
+
+/* geometrija LKS-94 plokštumoje */
+function ringArea(r){let a=0;for(let i=0,n=r.length,j=n-1;i<n;j=i++)a+=(r[j][0]+r[i][0])*(r[j][1]-r[i][1]);return a/2}
+function bboxOf(rings){let x0=1e12,y0=1e12,x1=-1e12,y1=-1e12;for(const r of rings)for(const p of r){if(p[0]<x0)x0=p[0];if(p[0]>x1)x1=p[0];if(p[1]<y0)y0=p[1];if(p[1]>y1)y1=p[1]}return [x0,y0,x1,y1]}
+function pip(x,y,r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+/* Esri žiedai -> polygon-clipping MultiPolygon (išoriniai žiedai ESRI pagal laikrodžio rodyklę) */
+function esriToMulti(rings){
+ const outers=[],holes=[];
+ for(const r0 of rings){const r=r0.map(p=>[p[0],p[1]]);if(r.length<4)continue;(ringArea(r)>0?outers:holes).push(r)}
+ if(!outers.length&&holes.length){return holes.map(h=>[h])}
+ const polys=outers.map(o=>[o]);
+ for(const h of holes){const p=h[0];let host=polys.find(pl=>pip(p[0],p[1],pl[0]));(host||polys[0]).push(h)}
+ return polys}
+function multiArea(mp){let a=0;for(const poly of mp)poly.forEach((r,i)=>{a+=Math.abs(ringArea(r))*(i?-1:1)});return a}
+/* Sutherland–Hodgman žiedo apkarpymas stačiakampiu */
+function clipRing(r,b){
+ let pts=r;const edges=[[0,b[0],1],[0,b[2],-1],[1,b[1],1],[1,b[3],-1]];
+ for(const [ax,v,s] of edges){if(!pts.length)break;const res=[];
+  for(let i=0;i<pts.length;i++){const A=pts[i],B=pts[(i+1)%pts.length];const ain=(A[ax]-v)*s>=0,bin=(B[ax]-v)*s>=0;
+   if(ain)res.push(A);if(ain!==bin){const t=(v-A[ax])/(B[ax]-A[ax]);res.push([A[0]+t*(B[0]-A[0]),A[1]+t*(B[1]-A[1])])}}
+  pts=res}
+ if(pts.length<3)return null;const f=pts[0],l=pts[pts.length-1];if(f[0]!==l[0]||f[1]!==l[1])pts.push([f[0],f[1]]);return pts}
+function clipMulti(mp,b){const out=[];for(const poly of mp){const o=clipRing(poly[0],b);if(!o||Math.abs(ringArea(o))<1e-6)continue;const p=[o];for(const h of poly.slice(1)){const c=clipRing(h,b);if(c&&Math.abs(ringArea(c))>1e-6)p.push(c)}out.push(p)}return out}
+
+/* ============================== žemėlapis ============================== */
+const map=L.map('map',{preferCanvas:true,zoomControl:true,maxZoom:20}).setView([54.70,25.25],10);
+map.createPane('img');map.getPane('img').style.zIndex=250;
+const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap'});
+const Dyn=L.Layer.extend({
+ initialize(url,opt={}){this.url=url;this.opt=opt},
+ onAdd(m){this._m=m;this._go=()=>this.draw();m.on('moveend',this._go);this.draw()},
+ onRemove(m){m.off('moveend',this._go);if(this.img)m.removeLayer(this.img);this.img=null},
+ draw(){const m=this._m;if(!m)return;if(this.opt.minZoom&&m.getZoom()<this.opt.minZoom){if(this.img){m.removeLayer(this.img);this.img=null}return}
+  const b=m.getBounds(),s=m.getSize(),sw=L.CRS.EPSG3857.project(b.getSouthWest()),ne=L.CRS.EPSG3857.project(b.getNorthEast());
+  const p=new URLSearchParams({bbox:[sw.x,sw.y,ne.x,ne.y].join(','),bboxSR:3857,imageSR:3857,size:s.x+','+s.y,format:'png32',transparent:true,f:'image',dpi:96});
+  if(this.opt.layers)p.set('layers',this.opt.layers);
+  const url=this.url+'/export?'+p;const img=L.imageOverlay(url,b,{opacity:this.opt.opacity??1,pane:'img',interactive:false});
+  img.once('load',()=>{if(this.img&&this.img!==img)m.removeLayer(this.img);this.img=img});img.addTo(m)}
+});
+const ortho=new Dyn(SRC.ortho),topo=new Dyn(SRC.topo);
+const rcParcels=new Dyn(SRC.parcels,{minZoom:15,opacity:.9});
+const bpCityImg=new Dyn(SRC.city.replace(/\/\d+$/,''),{layers:'show:11',opacity:.55});
+const bpDistImg=new Dyn(SRC.dist.replace(/\/\d+$/,''),{layers:'show:208',opacity:.55});
+osm.addTo(map);
+const zoneLayer=L.featureGroup(),hitLayer=L.featureGroup().addTo(map);
+L.control.layers({'OSM':osm,'Ortofoto 2024–2026':ortho,'Topografinis (GDR10LT)':topo},{
+ 'BP zonos (paieškai įkeltos)':zoneLayer,'Rasti ž. ū. sklypai':hitLayer,'RC sklypų ribos (nuo M1:5000)':rcParcels,'Vilniaus m. BP (paveikslas)':bpCityImg,'BP rajonų (TPDR paveikslas)':bpDistImg},{collapsed:false}).addTo(map);
+L.control.scale({imperial:false}).addTo(map);
+const leg=L.control({position:'bottomright'});leg.onAdd=()=>{const d=L.DomUtil.create('div','leg');d.innerHTML='<b>Sklypo dalis zonoje</b><br><i style="background:#b91c1c"></i>≥ 90 %<br><i style="background:#ea580c"></i>50–90 %<br><i style="background:#facc15"></i>&lt; 50 %';return d};leg.addTo(map);
+
+/* ============================== zonų pasirinkimas ============================== */
+function fillZones(el,list,name){el.innerHTML=list.map(([c,l,col,off])=>`<label><input type="checkbox" name="${name}" value="${c}" ${off?'':'checked'}><i style="background:${col}"></i><span><span class="mono">${c}</span> – ${esc(l)}</span></label>`).join('')}
+fillZones($('#zCity'),CITY_ZONES,'zc');fillZones($('#zDist'),DIST_ZONES,'zd');
+document.querySelectorAll('.lnk[data-t]').forEach(a=>a.onclick=()=>$('#'+a.dataset.t).classList.toggle('open'));
+const picked=n=>[...document.querySelectorAll(`input[name=${n}]:checked`)].map(i=>i.value);
+const zoneColor=(code)=>(CITY_ZONES.find(z=>z[0]===code)||DIST_ZONES.find(z=>z[0]===code)||[0,0,'#f0932b'])[2];
+const zoneLabel=(code)=>(CITY_ZONES.find(z=>z[0]===code)||DIST_ZONES.find(z=>z[0]===code)||[0,code])[1];
+
+/* ============================== paieška ============================== */
+let stopFlag=false,busy=false,results=[],sortKey='pct',sortDir=-1,selId=null;
+function prog(done,total,msg){$('#bar div').style.width=(total?Math.min(100,done/total*100):0)+'%';if(msg)$('#status').textContent=msg}
+const inList=a=>a.map(v=>"'"+v.replace(/'/g,"''")+"'").join(',');
+
+async function loadZones(env){
+ const zones=[];const geo={returnGeometry:true,outSR:3346,maxAllowableOffset:0.5,geometryPrecision:2};
+ const spatial=env?{geometry:env.join(','),geometryType:'esriGeometryEnvelope',inSR:3346,spatialRel:'esriSpatialRelIntersects'}:{};
+ if($('#useCity').checked){const codes=picked('zc');if(codes.length){
+  prog(0,1,'Įkeliamos Vilniaus m. BP zonos…');
+  const f=await queryAll(SRC.city,{where:`FUNKC_ZON IN (${inList(codes)})`,outFields:'OBJECTID,FUNKC_ZON,FUNKC_NR,KVAR_NR,SENIUNIJA',orderByFields:'OBJECTID',...geo,...spatial},1000);
+  for(const x of f)if(x.geometry?.rings)zones.push({plan:'Vilniaus m. BP',sav:'Vilniaus m. sav.',code:x.attributes.FUNKC_ZON,nr:x.attributes.FUNKC_NR||'',mp:esriToMulti(x.geometry.rings)})}}
+ if($('#useDist').checked){const codes=picked('zd');if(codes.length){
+  prog(0,1,'Įkeliamos Vilniaus r. BP zonos…');
+  const f=await queryAll(SRC.dist,{where:`TPD_NR='T00049272' AND NR IN (${inList(codes)})`,outFields:'OBJECTID,NR,FUNKC_PR',orderByFields:'OBJECTID',...geo,...spatial},2000);
+  for(const x of f)if(x.geometry?.rings)zones.push({plan:'Vilniaus r. BP',sav:'Vilniaus r. sav.',code:x.attributes.NR,nr:x.attributes.FUNKC_PR||'',mp:esriToMulti(x.geometry.rings)})}}
+ for(const z of zones){z.bb=bboxOf(z.mp.flat());z.area=multiArea(z.mp)}
+ return zones.filter(z=>z.mp.length)}
+
+function drawZones(zones){zoneLayer.clearLayers();
+ for(const z of zones){const ll=z.mp.map(poly=>poly.map(r=>r.map(p=>toLL(p[0],p[1]))));
+  L.polygon(ll,{color:zoneColor(z.code),weight:1,fillOpacity:.18,interactive:false}).addTo(zoneLayer)}
+ if(!map.hasLayer(zoneLayer))zoneLayer.addTo(map)}
+
+function tilesFor(zones,size,env){const set=new Map();
+ for(const z of zones){const b=env?[Math.max(z.bb[0],env[0]),Math.max(z.bb[1],env[1]),Math.min(z.bb[2],env[2]),Math.min(z.bb[3],env[3])]:z.bb;if(b[0]>b[2]||b[1]>b[3])continue;
+  for(let i=Math.floor(b[0]/size);i<=Math.floor(b[2]/size);i++)for(let j=Math.floor(b[1]/size);j<=Math.floor(b[3]/size);j++)set.set(i+'_'+j,[i*size,j*size,(i+1)*size,(j+1)*size])}
+ return [...set.values()]}
+
+function analyse(f,zones,idx){
+ const a=f.attributes,rings=f.geometry?.rings;if(!rings)return null;
+ const pm=esriToMulti(rings);const pa=multiArea(pm);if(!(pa>0))return null;
+ const bb=bboxOf(pm.flat());const cand=idx.search(bb[0],bb[1],bb[2],bb[3]);if(!cand.length)return null;
+ let inter=0;const byZone=[];
+ for(const k of cand){const z=zones[k];if(a.sav_pavadinimas&&z.sav!==a.sav_pavadinimas)continue; /* miesto BP – tik miesto sklypams, rajono – tik rajono */
+  const cl=clipMulti(z.mp,[bb[0]-1,bb[1]-1,bb[2]+1,bb[3]+1]);if(!cl.length)continue;
+  let ia=0;try{ia=multiArea(polygonClipping.intersection(pm,cl))}catch(e){/* atsarginis įvertinimas pagal viršūnes */
+   const pts=pm.flat(2);let n=0;for(const p of pts)if(cl.some(poly=>pip(p[0],p[1],poly[0])))n++;ia=pa*n/pts.length}
+  if(ia>0.01){inter+=ia;byZone.push([z,ia])}}
+ if(inter<=0.01)return null;byZone.sort((x,y)=>y[1]-x[1]);const z=byZone[0][0];
+ return {id:a.objectid,kad:a.kadastro_nr||'',unik:a.unikalus_nr||'',sav:a.sav_pavadinimas||'',sen:a.seniunijos_pavad||'',
+  ha:+a.skl_plotas||null,geoHa:pa/1e4,inHa:Math.min(inter,pa)/1e4,pct:Math.min(100,inter/pa*100),
+  plan:z.plan,code:z.code,zones:[...new Set(byZone.map(([zz])=>zz.code))].join(', '),mata:a.mata_tip,rings:pm}}
+
+async function run(onlyView){
+ if(busy)return;busy=true;stopFlag=false;$('#runBtn').disabled=$('#viewBtn').disabled=true;$('#stopBtn').disabled=false;
+ const t0=performance.now();
+ try{
+  let env=null;if(onlyView){if(map.getZoom()<13)throw new Error('Priartinkite žemėlapį (bent M1:50 000), tada spauskite „Tik ekrane“.');
+   const b=map.getBounds();const p1=toLKS(b.getSouth(),b.getWest()),p2=toLKS(b.getNorth(),b.getEast()),p3=toLKS(b.getSouth(),b.getEast()),p4=toLKS(b.getNorth(),b.getWest());
+   env=[Math.min(p1[0],p4[0]),Math.min(p1[1],p3[1]),Math.max(p2[0],p3[0]),Math.max(p2[1],p4[1])]}
+  const zones=await loadZones(env);
+  if(!zones.length)throw new Error('Nepasirinkta nė viena zona arba pasirinktoje vietoje zonų nėra.');
+  drawZones(zones);
+  const idx=new Flatbush(zones.length);for(const z of zones)idx.add(...z.bb);idx.finish();
+  const tiles=tilesFor(zones,onlyView?1000:2500,env);
+  const seen=new Set(),found=new Map();let done=0,parcels=0;
+  prog(0,tiles.length,`Zonų: ${zones.length}. Tikrinami sklypai (${tiles.length} langelių)…`);
+  const queue=tiles.slice();
+  async function worker(){while(queue.length&&!stopFlag){const t=queue.shift();
+    const feats=await queryAll(SRC.parcels+'/0',{where:'pask_tipas=610',geometry:t.join(','),geometryType:'esriGeometryEnvelope',inSR:3346,spatialRel:'esriSpatialRelIntersects',
+     outFields:'objectid,kadastro_nr,unikalus_nr,sav_pavadinimas,seniunijos_pavad,skl_plotas,mata_tip',returnGeometry:true,outSR:3346,geometryPrecision:2,orderByFields:'objectid'},2000);
+    for(const f of feats){const id=f.attributes.objectid;if(seen.has(id))continue;seen.add(id);parcels++;
+     const r=analyse(f,zones,idx);if(r)found.set(id,r)}
+    done++;prog(done,tiles.length,`Patikrinta ${done}/${tiles.length} langelių · ž. ū. sklypų: ${parcels} · kertančių zonas: ${found.size}`);
+    await sleep(0)}}
+  await Promise.all([1,2,3,4,5].map(worker));
+  results=[...found.values()];
+  const sec=((performance.now()-t0)/1000).toFixed(0);
+  prog(1,1,`${stopFlag?'Sustabdyta. ':''}Baigta per ${sec} s. Patikrinta ž. ū. sklypų: ${parcels}, kertančių zonas: ${results.length}.`);
+  render(true);
+ }catch(e){$('#status').textContent='Klaida: '+e.message;}
+ finally{busy=false;$('#runBtn').disabled=$('#viewBtn').disabled=false;$('#stopBtn').disabled=true}}
+
+/* ============================== rezultatai ============================== */
+function filtered(){const mp=+$('#minPct').value||0,mh=+$('#minHa').value||0,q=$('#q').value.trim().toLowerCase();
+ return results.filter(r=>r.pct>=mp&&((r.ha??r.geoHa)>=mh)&&(!q||(r.kad+' '+r.unik+' '+r.sen+' '+r.code+' '+r.zones+' '+r.sav).toLowerCase().includes(q)))
+  .sort((a,b)=>{const x=a[sortKey],y=b[sortKey];return (typeof x==='string'?x.localeCompare(y,'lt'):(x??0)-(y??0))*sortDir})}
+const pctColor=p=>p>=90?'#b91c1c':p>=50?'#ea580c':'#facc15';
+let polys=new Map();
+function render(fit){
+ const rows=filtered();hitLayer.clearLayers();polys=new Map();
+ for(const r of rows){const ll=r.rings.map(poly=>poly.map(ring=>ring.map(p=>toLL(p[0],p[1]))));
+  const pg=L.polygon(ll,{color:pctColor(r.pct),weight:1.5,fillOpacity:.45}).addTo(hitLayer);pg.on('click',()=>select(r.id,false));polys.set(r.id,pg)}
+ const totHa=rows.reduce((s,r)=>s+(r.ha??r.geoHa),0),inHa=rows.reduce((s,r)=>s+r.inHa,0);
+ $('#sum').innerHTML=results.length?`Rodoma <b>${rows.length}</b> iš ${results.length} sklypų · bendras plotas <b>${nf(totHa)} ha</b>, iš jo zonose ${nf(inHa)} ha`:'';
+ const th=(k,t,n)=>`<th data-k="${k}" class="${n?'n':''}">${t}${sortKey===k?(sortDir<0?' ▾':' ▴'):''}</th>`;
+ $('#list').innerHTML=rows.length?`<table><thead><tr>${th('kad','Kadastro Nr.')}${th('ha','Plotas, ha',1)}${th('pct','Zonoje, %',1)}${th('code','Zona')}${th('sen','Seniūnija')}</tr></thead><tbody>${
+  rows.slice(0,3000).map(r=>`<tr data-id="${r.id}" class="${r.id===selId?'sel':''}"><td class="mono">${esc(r.kad)}</td><td class="n">${nf(r.ha??r.geoHa,4)}</td><td class="n">${nf(r.pct,1)}</td><td class="mono" title="${esc(zoneLabel(r.code))}">${esc(r.zones)}</td><td>${esc(r.sen)}</td></tr>`).join('')}</tbody></table>${rows.length>3000?'<div class="note" style="padding:6px">Sąraše rodomi pirmi 3000 – visi įtraukiami į eksportą.</div>':''}`:(results.length?'<div class="note" style="padding:10px">Pagal filtrus sklypų nėra.</div>':'');
+ $('#list').querySelectorAll('th').forEach(h=>h.onclick=()=>{const k=h.dataset.k;sortDir=sortKey===k?-sortDir:(k==='kad'||k==='sen'||k==='code'?1:-1);sortKey=k;render(false)});
+ $('#list').querySelectorAll('tbody tr').forEach(tr=>tr.onclick=()=>select(+tr.dataset.id,true));
+ ['#xlsxBtn','#gjBtn','#kmlBtn','#csvBtn'].forEach(b=>$(b).disabled=!rows.length);
+ if(fit&&rows.length&&hitLayer.getLayers().length)map.fitBounds(hitLayer.getBounds(),{padding:[20,20]})}
+function select(id,zoom){selId=id;const r=results.find(x=>x.id===id);const pg=polys.get(id);if(!r||!pg)return;
+ document.querySelectorAll('#list tr.sel').forEach(t=>t.classList.remove('sel'));const tr=document.querySelector(`#list tr[data-id="${id}"]`);if(tr){tr.classList.add('sel');if(!zoom)tr.scrollIntoView({block:'nearest'})}
+ if(zoom)map.fitBounds(pg.getBounds(),{maxZoom:17,padding:[40,40]});
+ pg.bindPopup(`<div class="pp"><b>${esc(r.kad)}</b><table>
+  <tr><td>Unikalus Nr.</td><td class="mono">${esc(r.unik)||'—'}</td></tr>
+  <tr><td>Plotas (RC)</td><td>${nf(r.ha,4)} ha</td></tr>
+  <tr><td>Geometrinis plotas</td><td>${nf(r.geoHa,4)} ha</td></tr>
+  <tr><td>Zonoje</td><td><b>${nf(r.pct,1)} %</b> (${nf(r.inHa,4)} ha)</td></tr>
+  <tr><td>Planas</td><td>${esc(r.plan)}</td></tr>
+  <tr><td>Zona</td><td>${esc(r.zones)} – ${esc(zoneLabel(r.code))}</td></tr>
+  <tr><td>Savivaldybė</td><td>${esc(r.sav)}</td></tr><tr><td>Seniūnija</td><td>${esc(r.sen)}</td></tr></table>
+  <a href="${OLD_MAP+encodeURIComponent(r.kad)}" target="_blank" rel="noopener">Atidaryti darbo žemėlapyje ↗</a></div>`,{maxWidth:340}).openPopup()}
+
+/* ============================== eksportas ============================== */
+function fname(ext){const d=new Date();return `zu_sklypai_urbanizuojamose_${d.toISOString().slice(0,10)}.${ext}`}
+function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+const rowObj=r=>({'Kadastro Nr.':r.kad,'Unikalus Nr.':r.unik,'Savivaldybė':r.sav,'Seniūnija':r.sen,'Plotas RC, ha':r.ha,'Geometrinis plotas, ha':+r.geoHa.toFixed(4),
+ 'Plotas zonoje, ha':+r.inHa.toFixed(4),'Dalis zonoje, %':+r.pct.toFixed(1),'Bendrasis planas':r.plan,'Zona (didžiausia dalis)':r.code,'Zonos aprašymas':zoneLabel(r.code),'Visos kertamos zonos':r.zones,'Nuoroda':OLD_MAP+encodeURIComponent(r.kad)});
+$('#xlsxBtn').onclick=()=>{const rows=filtered().map(rowObj);const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[16,16,18,18,12,12,12,12,16,14,40,18,60].map(w=>({wch:w}));
+ ws['!autofilter']={ref:ws['!ref']};const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sklypai');
+ const info=[['Ž. ū. paskirties sklypai urbanizuotose / urbanizuojamose teritorijose'],['Sudaryta',new Date().toLocaleString('lt-LT')],['Filtrai',`dalis zonoje ≥ ${$('#minPct').value} %, plotas ≥ ${$('#minHa').value} ha`],
+  ['Vilniaus m. BP zonos',$('#useCity').checked?picked('zc').join(', '):'neįtraukta'],['Vilniaus r. BP zonos',$('#useDist').checked?picked('zd').join(', '):'neįtraukta'],
+  ['Šaltiniai','RC atviri sklypų duomenys (maps.planuojustatau.lt), Vilniaus m. BP (atviras.vplanas.lt), TPDR sprendiniai (tpdr.planuojustatau.lt)'],
+  ['Pastaba','Preliminari analizė pagal viešus duomenis. Prieš sprendimus tikrinti galiojančius TPD ir NTR duomenis.']];
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(info),'Informacija');XLSX.writeFile(wb,fname('xlsx'))};
+function toGeoJSON(){return {type:'FeatureCollection',features:filtered().map(r=>{const o=rowObj(r);delete o['Nuoroda'];
+ const coords=r.rings.map(poly=>poly.map(ring=>ring.map(p=>{const ll=toLL(p[0],p[1]);return [+ll[1].toFixed(8),+ll[0].toFixed(8)]})));
+ return {type:'Feature',properties:o,geometry:coords.length===1?{type:'Polygon',coordinates:coords[0]}:{type:'MultiPolygon',coordinates:coords}}})}}
+$('#gjBtn').onclick=()=>save(new Blob([JSON.stringify(toGeoJSON())],{type:'application/geo+json'}),fname('geojson'));
+$('#kmlBtn').onclick=()=>{const pm=filtered().map(r=>{const polys=r.rings.map(poly=>`<Polygon>${poly.map((ring,i)=>`<${i?'innerBoundaryIs':'outerBoundaryIs'}><LinearRing><coordinates>${ring.map(p=>{const ll=toLL(p[0],p[1]);return ll[1].toFixed(8)+','+ll[0].toFixed(8)}).join(' ')}</coordinates></LinearRing></${i?'innerBoundaryIs':'outerBoundaryIs'}>`).join('')}</Polygon>`);
+ return `<Placemark><name>${esc(r.kad)}</name><description>${esc(`${nf(r.ha??r.geoHa,4)} ha · zonoje ${nf(r.pct,1)} % · ${r.zones} · ${r.sen}`)}</description><styleUrl>#${r.pct>=90?'a':r.pct>=50?'b':'c'}</styleUrl>${polys.length>1?'<MultiGeometry>'+polys.join('')+'</MultiGeometry>':polys[0]}</Placemark>`});
+ const st=(id,c)=>`<Style id="${id}"><LineStyle><color>ff${c}</color><width>2</width></LineStyle><PolyStyle><color>66${c}</color></PolyStyle></Style>`;
+ save(new Blob([`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Ž. ū. sklypai urbanizuojamose teritorijose</name>${st('a','1c1cb9')}${st('b','0c58ea')}${st('c','15ccfa')}${pm.join('')}</Document></kml>`],{type:'application/vnd.google-earth.kml+xml'}),fname('kml'))};
+$('#csvBtn').onclick=()=>{const rows=filtered().map(rowObj);const h=Object.keys(rowObj(results[0]));
+ const csv=[h.join(';'),...rows.map(o=>h.map(k=>{const v=o[k]??'';return typeof v==='number'?String(v).replace('.',','):'"'+String(v).replace(/"/g,'""')+'"'}).join(';'))].join('\r\n');
+ save(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}),fname('csv'))};
+
+/* ============================== valdikliai ============================== */
+$('#runBtn').onclick=()=>run(false);$('#viewBtn').onclick=()=>run(true);$('#stopBtn').onclick=()=>{stopFlag=true;$('#status').textContent='Stabdoma…'};
+['#minPct','#minHa'].forEach(s=>$(s).addEventListener('change',()=>render(false)));
+let qt;$('#q').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(()=>render(false),250)});
+</script>
+</body>
+</html>
