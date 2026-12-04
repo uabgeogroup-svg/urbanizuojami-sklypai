@@ -154,9 +154,9 @@ const NEAR_MAX=200;
 /* Statybą ribojantys veiksniai, kuriuos galima patikrinti viešomis užklausomis (RC SŽNS užklausų neleidžia) */
 const RESTR=[
  {key:'misk',short:'Miškas',label:'Miško sklypai (VMT miškų kadastras)',urls:['https://www.geoportal.lt/mapproxy/vmt_mkd/MapServer/1']},
- {key:'st',short:'Saug. teritorija',label:'Saugomos teritorijos: draustiniai, rezervatai, nacionaliniai parkai (STVK)',urls:['https://osp-sdg.stat.gov.lt/arcgis/rest/services/vstt_stvk/MapServer/6','https://osp-sdg.stat.gov.lt/arcgis/rest/services/vstt_stvk/MapServer/15','https://osp-sdg.stat.gov.lt/arcgis/rest/services/vstt_stvk/MapServer/13']},
- {key:'kpd',short:'Paveldas',label:'Kultūros paveldo objektai ir jų apsaugos zonos (KVR)',urls:['https://www.geoportal.lt/mapproxy/kpd_kvr/MapServer/1','https://www.geoportal.lt/mapproxy/kpd_kvr/MapServer/2']}
+ {key:'st',short:'Saug. teritorija',label:'Saugomos teritorijos: draustiniai, rezervatai, nacionaliniai parkai (STVK)',urls:['https://osp-sdg.stat.gov.lt/arcgis/rest/services/vstt_stvk/MapServer/6','https://osp-sdg.stat.gov.lt/arcgis/rest/services/vstt_stvk/MapServer/15','https://osp-sdg.stat.gov.lt/arcgis/rest/services/vstt_stvk/MapServer/13']}
 ];
+/* KVR (kultūros paveldas) ir RC SŽNS užklausos negrąžina geometrijos / užblokuotos – tikrinama tik žemėlapio sluoksniais */
 const CITY_ZONES=[
  ['U_GG_E_F','Ekstensyvaus užstatymo gyvenamoji zona','#f6e58d'],
  ['U_GG_M_F','Mažo užstatymo intensyvumo gyvenamoji zona','#f9ca24'],
@@ -267,6 +267,7 @@ const LAYERS=[
  ['rc','Sklypų ribos',rcParcels,15],
  ['szns','Apsaugos zonos (SŽNS)',new Dyn(SRC.szns,{minZoom:13,opacity:.75}),13],
  ['vmt','Miškai',new Dyn(SRC.vmt,{minZoom:12,opacity:.65}),12],
+ ['kpd','Kultūros paveldas',new Dyn('https://www.geoportal.lt/mapproxy/kpd_kvr/MapServer',{minZoom:12,opacity:.8}),12],
  ['mel','Melioracija',new Dyn(SRC.mel,{minZoom:12,opacity:.8}),12],
  ['dpG','DP patvirtinti',new Dyn(SRC.dpG,{layers:'show:81',minZoom:12,opacity:.8}),12],
  ['dpR','DP rengiami',new Dyn(SRC.dpR,{layers:'show:81',minZoom:12,opacity:.8}),12],
@@ -482,7 +483,7 @@ function select(id,zoom){selId=id;const r=results.find(x=>x.id===id);const pg=po
   <tr><td>Zona</td><td>${esc(r.zones)} – ${esc(zoneLabel(r.code))}</td></tr>
   <tr><td>Savivaldybė</td><td>${esc(r.sav)}</td></tr><tr><td>Seniūnija</td><td>${esc(r.sen)}</td></tr></table>
   ${r.proj?projPopup(r):'<div class="note">FPP / DP netikrinta</div>'}
-  <div style="margin-top:4px"><b>Apribojimai:</b> ${r.rx?`${nf(r.rx.tot,0)} % sklypo (${esc(rxTxt(r))})`:'netikrinta'}<br><span class="note">RC registruotas SŽNS tikrinkite sluoksniu „Apsaugos zonos (SŽNS)“ arba NTR išraše</span></div>
+  <div style="margin-top:4px"><b>Apribojimai:</b> ${r.rx?`${nf(r.rx.tot,0)} % sklypo (${esc(rxTxt(r))})`:'netikrinta'}<br><span class="note">RC registruotas SŽNS ir kultūros paveldą tikrinkite sluoksniais „Apsaugos zonos (SŽNS)“, „Kultūros paveldas“ arba NTR išraše</span></div>
   <a href="${OLD_MAP+encodeURIComponent(r.kad)}" target="_blank" rel="noopener">Atidaryti darbo žemėlapyje ↗</a></div>`,{maxWidth:340}).openPopup()}
 
 /* ============================== eksportas ============================== */
@@ -493,7 +494,7 @@ const rowObj=r=>({'Kadastro Nr.':r.kad,'Unikalus Nr.':r.unik,'Savivaldybė':r.sa
 $('#xlsxBtn').onclick=()=>{const rows=filtered().map(rowObj);const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[16,16,18,18,12,12,12,12,16,14,40,18,40,40,10,40,60].map(w=>({wch:w}));
  ws['!autofilter']={ref:ws['!ref']};const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,listTab==='akt'?'Aktualūs':'Su projektais');
  const info=[['Ž. ū. paskirties sklypai urbanizuotose / urbanizuojamose teritorijose'],['Sudaryta',new Date().toLocaleString('lt-LT')],['Filtrai',`dalis zonoje ≥ ${$('#minPct').value} %, plotas ≥ ${$('#minHa').value} ha`],
-  ['Vilniaus m. BP zonos',$('#useCity').checked?picked('zc').join(', '):'neįtraukta'],['Vilniaus r. BP zonos',$('#useDist').checked?picked('zd').join(', '):'neįtraukta'],['Sąrašas',listTab==='akt'?'Aktualūs (be FPP ir DP sklype)':'Su projektais (FPP arba DP sklype)'],['Apribojimai',rxChecked?`${RESTR.map(c=>c.label).join('; ')}. Filtras: apribota ≤ ${$('#maxRx').value} %. RC registruotos SŽNS netikrintos automatiškai.`:'netikrinta'],['FPP / DP patikra',projChecked?`ŽPDRIS (ŽSFP), TPDRIS (rengiami DP), TPDR (patvirtinti DP); gretimai ≤ ${nearM()} m; filtras: ${$('#projF').selectedOptions[0].text}`:'netikrinta'],
+  ['Vilniaus m. BP zonos',$('#useCity').checked?picked('zc').join(', '):'neįtraukta'],['Vilniaus r. BP zonos',$('#useDist').checked?picked('zd').join(', '):'neįtraukta'],['Sąrašas',listTab==='akt'?'Aktualūs (be FPP ir DP sklype)':'Su projektais (FPP arba DP sklype)'],['Apribojimai',rxChecked?`${RESTR.map(c=>c.label).join('; ')}. Filtras: apribota ≤ ${$('#maxRx').value} %. RC registruotos SŽNS ir kultūros paveldas automatiškai netikrinti (paslaugos neteikia geometrijos).`:'netikrinta'],['FPP / DP patikra',projChecked?`ŽPDRIS (ŽSFP), TPDRIS (rengiami DP), TPDR (patvirtinti DP); gretimai ≤ ${nearM()} m; filtras: ${$('#projF').selectedOptions[0].text}`:'netikrinta'],
   ['Šaltiniai','RC atviri sklypų duomenys (maps.planuojustatau.lt), Vilniaus m. BP (atviras.vplanas.lt), TPDR sprendiniai ir ribos (tpdr.planuojustatau.lt), TPDRIS ribos (tpdris.planuojustatau.lt), ŽPDRIS WFS (geoportal.lt)'],
   ['Pastaba','Preliminari analizė pagal viešus duomenis. Prieš sprendimus tikrinti galiojančius TPD ir NTR duomenis.']];
  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(info),'Informacija');XLSX.writeFile(wb,fname('xlsx'))};
