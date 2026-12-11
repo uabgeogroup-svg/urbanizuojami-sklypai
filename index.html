@@ -21,6 +21,9 @@ html,body{margin:0;height:100%;font:13px/1.4 var(--font);color:var(--ink);backgr
 header{background:var(--brand);color:#fff;padding:10px 14px}
 header b{font-size:14px}header small{display:block;opacity:.75;font-size:11px}
 .sec{padding:10px 14px;border-bottom:1px solid var(--line)}
+.fnd{position:relative}.fnd input{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:14px}
+.sgl{position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px #0002;z-index:2000;max-height:320px;overflow:auto}
+.sgl div{padding:6px 9px;cursor:pointer;border-bottom:1px solid #eef2f2}.sgl div:hover,.sgl div.on{background:#e6f4f1}.sgl small{color:var(--muted);display:block}
 .sec h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 label{cursor:pointer}
@@ -64,7 +67,12 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 <body>
 <div id="app">
  <aside id="side">
-  <header><b>Žemės ūkio sklypai urbanizuojamose teritorijose</b><small>Geo Group · v1.3 · Vilniaus m. ir Vilniaus r. bendrieji planai · vieši duomenys</small></header>
+  <header><b>Žemės ūkio sklypai urbanizuojamose teritorijose</b><small>Geo Group · v1.4 · Vilniaus m. ir Vilniaus r. bendrieji planai · vieši duomenys</small></header>
+  <div class="sec">
+   <h3>Rasti sklypą ar vietą</h3>
+   <form class="fnd" id="fndF" autocomplete="off"><input id="fnd" type="search" placeholder="Kad. Nr., unikalus Nr., adresas, kaimas ar koordinatės" spellcheck="false"><div class="sgl" id="sgl" hidden></div></form>
+   <div class="note" id="fndNote">Pvz.: <span class="mono">4117/0700:5058</span> · <span class="mono">440016509245</span> · <span class="mono">Sedulu g 27 Bukiskis</span> · <span class="mono">582345 6061234</span> · <span class="mono">54.687, 25.279</span>. Lietuviškų raidžių rašyti nebūtina.</div>
+  </div>
 
   <div class="sec">
    <h3>1. Bendrieji planai ir zonos</h3>
@@ -250,7 +258,11 @@ function clipMulti(mp,b){const out=[];for(const poly of mp){const o=clipRing(pol
 /* ============================== žemėlapis ============================== */
 const map=L.map('map',{preferCanvas:true,zoomControl:true,maxZoom:20}).setView([54.70,25.25],10);
 map.createPane('img');map.getPane('img').style.zIndex=250;
-const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap'});
+const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'© OpenStreetMap'});
+const carto=L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,maxNativeZoom:20,attribution:'© OpenStreetMap, © CARTO'});
+const esriStreet=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'© Esri, OpenStreetMap'});
+let osmErr=0;osm.on('tileerror',()=>{if(++osmErr===6&&map.hasLayer(osm)){map.removeLayer(osm);carto.addTo(map);toastNote('OSM žemėlapio serveris neatsako – įjungtas CARTO pagrindas (taip pat OSM duomenys).')}});
+function toastNote(t){const n=$('#fndNote');if(n)n.textContent=t}
 const Dyn=L.Layer.extend({
  initialize(url,opt={}){this.url=url;this.opt=opt},
  onAdd(m){this._m=m;this._go=()=>this.draw();m.on('moveend',this._go);this.draw()},
@@ -269,7 +281,7 @@ const bpDistImg=new Dyn(SRC.dist.replace(/\/\d+$/,''),{layers:'show:208',opacity
 osm.addTo(map);
 const bpLayer=L.featureGroup();
 const zoneLayer=L.featureGroup(),hitLayer=L.featureGroup().addTo(map);
-L.control.layers({'OSM':osm,'Ortofoto 2024–2026':ortho,'Topografinis (GDR10LT)':topo},{},{collapsed:false}).addTo(map);
+L.control.layers({'OSM':osm,'CARTO (OSM)':carto,'Esri gatvės':esriStreet,'Ortofoto 2024–2026':ortho,'Topografinis (GDR10LT)':topo},{},{collapsed:false}).addTo(map);
 const projLayer=L.featureGroup();
 const LAYERS=[
  ['hits','Rasti sklypai',hitLayer,0,1],['zones','BP zonos (paieškos)',zoneLayer,0],['proj','FPP / DP (paieškos)',projLayer,0],
@@ -456,7 +468,7 @@ function baseOk(r){const mp=+$('#minPct').value||0,mh=+$('#minHa').value||0,mx=+
 function filtered(tab=listTab){const q=$('#q').value.trim().toLowerCase(),pf=$('#projF').value;
  return results.filter(r=>{if(!baseOk(r))return false;if((tab==='proj')!==isProj(r))return false;
    if(pf!=='all'&&r.proj){const n=pNear(r).length;if(pf==='none'&&n||pf==='near'&&!n)return false}
-   return !q||(r.kad+' '+r.unik+' '+r.sen+' '+r.code+' '+r.zones+' '+r.sav+' '+(r.proj||[]).map(o=>o.nr).join(' ')).toLowerCase().includes(q)})
+   return !q||norm(r.kad+' '+r.unik+' '+r.sen+' '+r.code+' '+r.zones+' '+r.sav+' '+(r.proj||[]).map(o=>o.nr).join(' ')).includes(norm(q))})
   .sort((a,b)=>{const x=a[sortKey],y=b[sortKey];return (typeof x==='string'?x.localeCompare(y,'lt'):(x??0)-(y??0))*sortDir})}
 function projCell(r){if(!r.proj)return '<span class="note">–</span>';const i=pIn(r),n=pNear(r);if(!i.length&&!n.length)return '<span class="bd ok">nėra</span>';
  const g=a=>[...new Set(a.map(o=>o.short))].join(', ');return (i.length?`<span class="bd in" title="${esc(projTxt(i))}">sklype: ${esc(g(i))}</span>`:'')+(n.length?`<span class="bd nr" title="${esc(projTxt(n))}">šalia: ${esc(g(n))}</span>`:'')}
@@ -513,7 +525,7 @@ function fmtVal(v,f){if(v==null||v===''||v===' ')return null;if(f&&f.type==='esr
 function attrTable(a,meta){const fl=meta.fields||[];return Object.entries(a).filter(([k,v])=>!SKIP.test(k)).map(([k,v])=>{const f=fl.find(x=>x.name===k);const t=fmtVal(v,f);return t==null?'':`<tr><td>${esc(f?.alias||k)}</td><td>${/^https?:/.test(t)?`<a href="${esc(t)}" target="_blank" rel="noopener">atidaryti ↗</a>`:esc(t.slice(0,300))}</td></tr>`}).join('')}
 let bpBusy=false;
 async function bpAround(){if(bpBusy)return;bpBusy=true;$('#bpBtn').disabled=true;
- try{const R=Math.max(0,Math.min(1000,+$('#bpR').value||0));let bb,label;const r=results.find(x=>x.id===selId);
+ try{const R=Math.max(0,Math.min(1000,+$('#bpR').value||0));let bb,label;const r=results.find(x=>x.id===selId)||focus;
   if(r){bb=bboxOf(r.rings.flat());label=r.kad}else{const c=map.getCenter();const p=toLKS(c.lat,c.lng);bb=[p[0],p[1],p[0],p[1]];label='žemėlapio centras'}
   const env=[bb[0]-R,bb[1]-R,bb[2]+R,bb[3]+R];bpLayer.clearLayers();$('#bpNote').textContent=`Įkeliami BP sprendiniai: ${label} ± ${R} m…`;
   const found=[];let ci=0;const jobs=[];
@@ -567,6 +579,60 @@ $('#runBtn').onclick=()=>run(false);$('#viewBtn').onclick=()=>run(true);$('#stop
 ['#minPct','#minHa','#nearM','#projF','#maxRx'].forEach(s=>$(s).addEventListener('change',()=>render(false)));
 $('#tabAkt').onclick=()=>{listTab='akt';render(true)};$('#tabProj').onclick=()=>{listTab='proj';render(true)};
 lyrUi();
+/* ============================== paieška: kad. Nr., unikalus Nr., adresas, koordinatės ============================== */
+function norm(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}
+const RCGEO='https://maps.planuojustatau.lt/arcgis/rest/services/map/Geolocator/GeocodeServer',WGEO='https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer';
+const searchLayer=L.featureGroup().addTo(map);let focus=null;
+const PASK={610:'Žemės ūkio'};
+function kadVariants(a,b,c){const n=String(+c);const v=new Set([n]);for(let l=n.length;l<=5;l++)v.add(n.padStart(l,'0'));return [...v].map(x=>`'${a}/${b}:${x}'`).join(',')}
+function parseKad(t){const out=[];for(const part of t.split(/[,;\n]+/)){const m=part.trim().match(/^(\d{4})\s*[\/\s.-]\s*(\d{4})\s*[:\s.-]\s*(\d{1,5})$/);if(!m)return null;out.push(m)}return out.length?out:null}
+async function showParcels(where,label){const d=await query(SRC.parcels+'/0',{where,outFields:'objectid,kadastro_nr,unikalus_nr,sav_pavadinimas,seniunijos_pavad,skl_plotas,pask_tipas',returnGeometry:true,outSR:3346,f:'json'});
+ const fs=(d.features||[]).filter(f=>f.geometry?.rings);if(!fs.length){$('#fndNote').textContent=`Nerasta: ${label}`;return false}
+ searchLayer.clearLayers();let first=null;
+ for(const f of fs){const a=f.attributes,mp=esriToMulti(f.geometry.rings);const inRes=results.find(x=>x.id===a.objectid);
+  const pg=L.polygon(mp.map(poly=>poly.map(r=>r.map(p=>toLL(p[0],p[1])))),{color:'#2563eb',weight:3,fill:false}).addTo(searchLayer);
+  const obj={rings:mp,kad:a.kadastro_nr,sav:a.sav_pavadinimas,geoHa:multiArea(mp)/1e4};
+  pg.bindPopup(()=>{focus=obj;selId=null;return `<div class="pp"><b>${esc(a.kadastro_nr)}</b><table>
+   <tr><td>Unikalus Nr.</td><td class="mono">${esc(a.unikalus_nr||'—')}</td></tr><tr><td>Paskirtis</td><td>${esc(PASK[a.pask_tipas]||('kodas '+a.pask_tipas))}</td></tr>
+   <tr><td>Plotas (RC)</td><td>${nf(+a.skl_plotas,4)} ha</td></tr><tr><td>Savivaldybė</td><td>${esc(a.sav_pavadinimas||'')}</td></tr><tr><td>Seniūnija</td><td>${esc(a.seniunijos_pavad||'')}</td></tr></table>
+   ${inRes?`<div><b>Yra paieškos rezultatuose</b> (${inRes.pct>=0?nf(inRes.pct,1)+' % zonoje':''}) – <a href="#" class="goRes" data-id="${a.objectid}">rodyti</a></div>`:(results.length?'<div class="note">Paieškos rezultatuose nėra (ne ž. ū. paskirties, ne zonoje arba neatitinka filtrų).</div>':'')}
+   <a href="${OLD_MAP+encodeURIComponent(a.kadastro_nr)}" target="_blank" rel="noopener">Atidaryti darbo žemėlapyje ↗</a> · <a href="#" class="bpGo2">BP sprendiniai aplink ↗</a></div>`});
+  pg.on('popupopen',()=>{focus=obj;selId=null;setTimeout(()=>{const g=document.querySelector('.leaflet-popup .bpGo2');if(g)g.onclick=e=>{e.preventDefault();bpAround()};const rr=document.querySelector('.leaflet-popup .goRes');if(rr)rr.onclick=e=>{e.preventDefault();const id=+rr.dataset.id;const it=results.find(x=>x.id===id);listTab=(it&&isProj(it))?'proj':'akt';render(false);select(id,true)}},30)});
+  first=first||pg}
+ map.fitBounds(searchLayer.getBounds(),{maxZoom:17,padding:[40,40]});first.openPopup();
+ $('#fndNote').textContent=fs.length>1?`Rasta sklypų: ${fs.length}`:`Rastas sklypas ${fs[0].attributes.kadastro_nr}`;return true}
+async function parcelAt(x,y,label){searchLayer.clearLayers();const ll=toLL(x,y);L.circleMarker(ll,{radius:7,color:'#dc2626',weight:3,fillOpacity:.6}).bindTooltip(esc(label)).addTo(searchLayer);
+ const d=await query(SRC.parcels+'/0',{where:'1=1',geometry:`${x},${y}`,geometryType:'esriGeometryPoint',inSR:3346,spatialRel:'esriSpatialRelIntersects',outFields:'objectid',returnGeometry:false,f:'json'});
+ const id=d.features?.[0]?.attributes?.objectid;
+ if(id!=null){const mk=searchLayer.getLayers()[0];await showParcels('objectid='+id,label);mk.addTo(searchLayer);$('#fndNote').textContent=`${label} – sklypas rastas`}
+ else{map.setView(ll,17);$('#fndNote').textContent=`${label} – šioje vietoje suformuoto sklypo nėra`}}
+function parseCoords(t){const n=(t.match(/-?\d+(?:[.,]\d+)?/g)||[]).map(v=>+v.replace(',','.'));if(n.length!==2||!/^[\s\d.,;:-]+$/.test(t.replace(/[a-zA-Z=]/g,'')))return null;
+ let [a,b]=n;if(a>=53&&a<=57&&b>=20&&b<=27){const p=toLKS(a,b);return {x:p[0],y:p[1],lbl:`WGS84 ${a}, ${b}`}}if(b>=53&&b<=57&&a>=20&&a<=27){const p=toLKS(b,a);return {x:p[0],y:p[1],lbl:`WGS84 ${b}, ${a}`}}
+ if(a>5.9e6&&a<6.3e6&&b>2.9e5&&b<7.1e5)[a,b]=[b,a];if(a>2.9e5&&a<7.1e5&&b>5.9e6&&b<6.3e6)return {x:a,y:b,lbl:`LKS-94 X ${b.toFixed(2)} Y ${a.toFixed(2)}`};return null}
+let sgItems=[],sgIdx=-1,sgT=null;
+async function suggestAddr(t){const b={location:'25.28,54.69'};
+ const [rc,w]=await Promise.all([jsonp(RCGEO+'/suggest?'+new URLSearchParams({text:t,maxSuggestions:'6',f:'json'})).catch(()=>({})),jsonp(WGEO+'/suggest?'+new URLSearchParams({text:t,countryCode:'LTU',maxSuggestions:'6',...b,f:'json'})).catch(()=>({}))]);
+ const out=[],seen=new Set();for(const [src,arr] of [['rc',rc.suggestions||[]],['w',w.suggestions||[]]])for(const x of arr){const k=norm(x.text).replace(/[^a-z0-9]/g,'');if(seen.has(k))continue;seen.add(k);out.push({src,text:x.text.replace(/, LTU$/,''),magicKey:x.magicKey})}
+ return out.slice(0,9)}
+function showSg(items){sgItems=items;sgIdx=-1;const el=$('#sgl');if(!items.length){el.hidden=true;return}el.innerHTML=items.map((it,i)=>`<div data-i="${i}">${esc(it.text)}<small>${it.src==='rc'?'RC adresų registras':'Vieta (Esri)'}</small></div>`).join('');el.hidden=false;
+ el.querySelectorAll('div[data-i]').forEach(d=>d.onmousedown=e=>{e.preventDefault();pickSg(+d.dataset.i)})}
+async function pickSg(i){const it=sgItems[i];$('#sgl').hidden=true;if(!it)return;$('#fnd').value=it.text;$('#fndNote').textContent='Ieškoma…';
+ const G=it.src==='rc'?RCGEO:WGEO;const d=await jsonp(G+'/findAddressCandidates?'+new URLSearchParams({SingleLine:it.text,magicKey:it.magicKey||'',outSR:'3346',maxLocations:'1',f:'json',...(it.src==='w'?{countryCode:'LTU'}:{})})).catch(()=>({}));
+ const c=d.candidates?.[0];if(!c){$('#fndNote').textContent='Adreso koordinačių gauti nepavyko';return}
+ const isPoint=it.src==='rc'||/\d/.test(it.text.split(',')[0]);
+ if(isPoint)await parcelAt(c.location.x,c.location.y,it.text);else{searchLayer.clearLayers();const ll=toLL(c.location.x,c.location.y);L.circleMarker(ll,{radius:7,color:'#dc2626',weight:3}).bindTooltip(esc(it.text)).addTo(searchLayer);map.setView(ll,c.extent?15:15);$('#fndNote').textContent=it.text}}
+async function doFind(){const t=$('#fnd').value.trim();if(!t)return;$('#sgl').hidden=true;
+ try{if(sgIdx>=0)return pickSg(sgIdx);
+  const k=parseKad(t);if(k){$('#fndNote').textContent='Ieškoma…';const ok=await showParcels(k.map(m=>`kadastro_nr IN (${kadVariants(m[1],m[2],m[3])})`).join(' OR '),t);const dg=t.replace(/[\s-]/g,'');if(ok||!/^\d{10,13}$/.test(dg))return;return showParcels(`unikalus_nr='${dg}'`,t)}
+  const c=parseCoords(t);if(c){$('#fndNote').textContent='Ieškoma…';return parcelAt(c.x,c.y,c.lbl)}
+  const digits=t.replace(/[\s-]/g,'');if(/^\d{10,13}$/.test(digits)){$('#fndNote').textContent='Ieškoma…';return showParcels(`unikalus_nr='${digits}'`,t)}
+  const sg=await suggestAddr(t);if(!sg.length){$('#fndNote').textContent='Adresas nerastas – patikslinkite (pvz., gatvė, namo Nr., gyvenvietė)';return}
+  if(sg.length===1)return pickSg(0);showSg(sg);$('#fndNote').textContent='Pasirinkite iš sąrašo'}
+ catch(e){$('#fndNote').textContent='Klaida: '+e.message}}
+$('#fndF').onsubmit=e=>{e.preventDefault();doFind()};
+$('#fnd').addEventListener('input',()=>{clearTimeout(sgT);const t=$('#fnd').value.trim();if(t.length<3||parseKad(t)||/^\d[\d\s.,:\/-]*$/.test(t)){$('#sgl').hidden=true;return}sgT=setTimeout(async()=>{const it=await suggestAddr(t);if($('#fnd').value.trim()===t)showSg(it)},300)});
+$('#fnd').addEventListener('keydown',e=>{const el=$('#sgl');if(el.hidden)return;const n=sgItems.length;if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sgIdx=(sgIdx+(e.key==='ArrowDown'?1:n-1))%n;el.querySelectorAll('div[data-i]').forEach((d,i)=>d.classList.toggle('on',i===sgIdx))}else if(e.key==='Escape'){el.hidden=true}});
+$('#fnd').addEventListener('blur',()=>setTimeout(()=>$('#sgl').hidden=true,200));
 $('#bpBtn').onclick=bpAround;$('#bpClr').onclick=()=>{bpLayer.clearLayers();$('#bpList').innerHTML='';$('#bpNote').textContent='Išvalyta.'};
 let qt;$('#q').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(()=>render(false),250)});
 </script>
