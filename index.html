@@ -583,7 +583,7 @@ lyrUi();
 function norm(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}
 const RCGEO='https://maps.planuojustatau.lt/arcgis/rest/services/map/Geolocator/GeocodeServer',WGEO='https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer';
 const searchLayer=L.featureGroup().addTo(map);let focus=null;
-const PASK={610:'Žemės ūkio'};
+const PASK={995:'Kitos paskirties',610:'Žemės ūkio',710:'Miškų ūkio',810:'Konservacinės paskirties',910:'Vandens ūkio'};
 function kadVariants(a,b,c){const n=String(+c);const v=new Set([n]);for(let l=n.length;l<=5;l++)v.add(n.padStart(l,'0'));return [...v].map(x=>`'${a}/${b}:${x}'`).join(',')}
 function parseKad(t){const out=[];for(const part of t.split(/[,;\n]+/)){const m=part.trim().match(/^(\d{4})\s*[\/\s.-]\s*(\d{4})\s*[:\s.-]\s*(\d{1,5})$/);if(!m)return null;out.push(m)}return out.length?out:null}
 async function showParcels(where,label){const d=await query(SRC.parcels+'/0',{where,outFields:'objectid,kadastro_nr,unikalus_nr,sav_pavadinimas,seniunijos_pavad,skl_plotas,pask_tipas',returnGeometry:true,outSR:3346,f:'json'});
@@ -610,7 +610,7 @@ function parseCoords(t){const n=(t.match(/-?\d+(?:[.,]\d+)?/g)||[]).map(v=>+v.re
  let [a,b]=n;if(a>=53&&a<=57&&b>=20&&b<=27){const p=toLKS(a,b);return {x:p[0],y:p[1],lbl:`WGS84 ${a}, ${b}`}}if(b>=53&&b<=57&&a>=20&&a<=27){const p=toLKS(b,a);return {x:p[0],y:p[1],lbl:`WGS84 ${b}, ${a}`}}
  if(a>5.9e6&&a<6.3e6&&b>2.9e5&&b<7.1e5)[a,b]=[b,a];if(a>2.9e5&&a<7.1e5&&b>5.9e6&&b<6.3e6)return {x:a,y:b,lbl:`LKS-94 X ${b.toFixed(2)} Y ${a.toFixed(2)}`};return null}
 let sgItems=[],sgIdx=-1,sgT=null;
-async function suggestAddr(t){const b={location:'25.28,54.69'};
+async function suggestAddr(t){const b={};
  const [rc,w]=await Promise.all([jsonp(RCGEO+'/suggest?'+new URLSearchParams({text:t,maxSuggestions:'6',f:'json'})).catch(()=>({})),jsonp(WGEO+'/suggest?'+new URLSearchParams({text:t,countryCode:'LTU',maxSuggestions:'6',...b,f:'json'})).catch(()=>({}))]);
  const out=[],seen=new Set();for(const [src,arr] of [['rc',rc.suggestions||[]],['w',w.suggestions||[]]])for(const x of arr){const k=norm(x.text).replace(/[^a-z0-9]/g,'');if(seen.has(k))continue;seen.add(k);out.push({src,text:x.text.replace(/, LTU$/,''),magicKey:x.magicKey})}
  return out.slice(0,9)}
