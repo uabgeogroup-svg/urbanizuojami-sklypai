@@ -67,7 +67,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 <body>
 <div id="app">
  <aside id="side">
-  <header><b>Žemės ūkio sklypai urbanizuojamose teritorijose</b><small>Geo Group · v1.4 · Vilniaus m. ir Vilniaus r. bendrieji planai · vieši duomenys</small></header>
+  <header><b>Žemės ūkio sklypai urbanizuojamose teritorijose</b><small>Geo Group · v1.5 · Vilniaus m. ir Vilniaus r. bendrieji planai · vieši duomenys</small></header>
   <div class="sec">
    <h3>Rasti sklypą ar vietą</h3>
    <form class="fnd" id="fndF" autocomplete="off"><input id="fnd" type="search" placeholder="Kad. Nr., unikalus Nr., adresas, kaimas ar koordinatės" spellcheck="false"><div class="sgl" id="sgl" hidden></div></form>
@@ -80,6 +80,11 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
    <div class="zl" id="zCity"></div>
    <div class="row" style="margin-top:6px"><label><input type="checkbox" id="useDist" checked> <b>Vilniaus r. BP</b> (2009, T00049272)</label> <span class="lnk" data-t="zDist">zonos ▾</span></div>
    <div class="zl" id="zDist"></div>
+   <div class="row" style="margin-top:6px"><label><input type="checkbox" id="use_uz" checked> <b>U zonų BP</b> (2019, T00084195)</label> <span class="lnk" data-t="zUz">zonos ▾</span></div>
+   <div class="zl" id="zUz"></div>
+   <div class="row" style="margin-top:6px"><label><input type="checkbox" id="use_sud" checked> <b>Sudervės ZRg BP</b> (2017, T00081261)</label> <span class="lnk" data-t="zSud">zonos ▾</span></div>
+   <div class="zl" id="zSud"></div>
+   <div class="note" style="margin-top:4px">U zonų ir Sudervės BP zonos atpažintos iš brėžinių (U zonų – iš skenuotų lapų, ribų tikslumas ~5–10 m). Jų teritorijoje (kai sklypo &gt; 50 % patenka į planą) 2009 m. rajono BP zonos nenaudojamos. Prieš sprendimą tikrinkite brėžinį (sluoksniai „U zonų BP brėžinys“, „Sudervės BP brėžinys“) ir U zonų BP koregavimus (sluoksnis „BP ribos (TPDR)“). <a href="img/uz_reglamentai.jpg" target="_blank">U zonų BP reglamentų lentelė</a></div>
    <div class="note" style="margin-top:4px">Pagal nutylėjimą: miesto visos U_ (urbanizuotų / urbanizuojamų) zonos, rajono – „U“ ir „Ug“ zonos.</div>
   </div>
 
@@ -127,6 +132,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
    <h3>3. Sluoksniai</h3>
    <div class="row" id="lyrBtns"></div>
    <div class="note" id="lyrNote"></div>
+   <div class="row" style="margin-top:4px"><label>Brėžinių neskaidrumas <input type="range" id="imgOp" min="0.2" max="1" step="0.05" value="0.75" style="width:110px;vertical-align:middle"></label> <a href="img/vt_legenda.webp" target="_blank">Vandentvarkos plano legenda</a></div>
    <h3 style="margin-top:8px">4. BP sprendiniai aplink sklypą</h3>
    <div class="row">
     <label>± <input type="number" id="bpR" value="100" min="0" max="1000" step="50"> m</label>
@@ -206,6 +212,23 @@ const DIST_ZONES=[
  ['M','M zona','#2d8a4e',1],['M1','M1 zona','#3c9a5e',1],['MR','MR zona','#58b07a',1],['MN','MN zona','#7cc596',1],
  ['S','S zona','#c8a2c8',1],['Hg','Hg zona','#74b9ff',1]
 ];
+/* Vilniaus r. dalių BP – zonos atpažintos iš brėžinių (statiniai duomenys kataloge data/) */
+const UZ_ZONES=[
+ ['GV','Vienbučių ir dvibučių gyvenamųjų pastatų teritorija','#f5e66e'],['GG','Daugiabučių gyvenamųjų pastatų teritorija','#ffd31a'],
+ ['PA','Paslaugų (komercinės paskirties) teritorija','#ff775e'],['SI','Socialinės infrastruktūros teritorija','#ff8b4d'],['SK','Specializuotų kompleksų teritorija','#ffa736'],
+ ['PR','Pramonės ir sandėliavimo teritorija','#b98bd0'],['ZS','Sodininkų bendrijų teritorija','#a8c46a'],
+ ['BZ','Bendro naudojimo erdvių, želdynų teritorija','#40b677',1],['MI','Miškai ir miškingos teritorijos','#4f9a3a',1],
+ ['ZN','Specializuotų ūkių ir žemės ūkio teritorija','#c9f0b8',1],['VB','Vandenys','#6cc8f0',1],['VV','Vandenvietė','#3376b6',1]];
+const SUD_ZONES=[
+ ['GC','Mišri centro teritorija','#993300'],['GV','Gyvenamoji teritorija vienbučių ir dvibučių namų statybai','#f5e66e'],
+ ['SI','Socialinės infrastruktūros teritorija','#ff7332'],['PR','Pramonės ir sandėliavimo teritorija','#b98bd0'],['PA','Paslaugų teritorija','#ff5050'],
+ ['TI','Inžinerinės infrastruktūros teritorija','#8c8c8c'],['ZS','Sodininkų bendrijų teritorija','#a8c46a'],
+ ['TK','Inžinerinės infrastruktūros koridorius','#bdbdbd',1],['BZ','Bendro naudojimo erdvių, želdynų teritorija','#339966',1],
+ ['MI','Miškų sklypai (M1, M3, M4)','#4f9a3a',1],['VA','Vandens telkiniai','#6cc8f0',1],['ZN','Žemės ūkio ir specializuotų ūkių teritorija','#c9f0b8',1],
+ ['ZR','Rekreacinio naudojimo žemės ūkio teritorija','#00d000',1]];
+const DETAIL=[
+ {key:'uz',file:'data/uz_zones.json',plan:'U zonų BP (2019)',list:UZ_ZONES,name:'zu',el:'zUz'},
+ {key:'sud',file:'data/sud_zones.json',plan:'Sudervės BP (2017)',list:SUD_ZONES,name:'zs',el:'zSud'}];
 const LKS='+proj=tmerc +lat_0=0 +lon_0=24 +k=0.9998 +x_0=500000 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs';
 const OLD_MAP='https://uabgeogroup-svg.github.io/sklypu-zemelapis/?sklypas=';
 
@@ -283,6 +306,14 @@ const bpLayer=L.featureGroup();
 const zoneLayer=L.featureGroup(),hitLayer=L.featureGroup().addTo(map);
 L.control.layers({'OSM':osm,'CARTO (OSM)':carto,'Esri gatvės':esriStreet,'Ortofoto 2024–2026':ortho,'Topografinis (GDR10LT)':topo},{},{collapsed:false}).addTo(map);
 const projLayer=L.featureGroup();
+const IMG=(f,b)=>L.imageOverlay('img/'+f+'?v=15',b,{opacity:.75,pane:'img',interactive:false});
+const IMGS={
+ uzImg:L.layerGroup([IMG('uz_1_00.webp',[[54.773347, 25.120505], [54.814094, 25.204459]]),IMG('uz_1_01.webp',[[54.773347, 25.204459], [54.814094, 25.288414]]),IMG('uz_1_10.webp',[[54.732544, 25.120505], [54.773347, 25.204459]]),IMG('uz_1_11.webp',[[54.732544, 25.204459], [54.773347, 25.288414]]),IMG('uz_2_00.webp',[[54.748221, 25.115185], [54.788976, 25.184107]]),IMG('uz_2_01.webp',[[54.748221, 25.184107], [54.788976, 25.253028]]),IMG('uz_2_10.webp',[[54.707413, 25.115185], [54.748221, 25.184107]]),IMG('uz_2_11.webp',[[54.707413, 25.184107], [54.748221, 25.253028]]),IMG('uz_3_00.webp',[[54.569492, 25.156298], [54.61041, 25.239871]]),IMG('uz_3_01.webp',[[54.569492, 25.239871], [54.61041, 25.323444]]),IMG('uz_3_10.webp',[[54.528518, 25.156298], [54.569492, 25.239871]]),IMG('uz_3_11.webp',[[54.528518, 25.239871], [54.569492, 25.323444]]),IMG('uz_4_00.webp',[[54.616443, 25.309297], [54.65724, 25.372333]]),IMG('uz_4_01.webp',[[54.616443, 25.372333], [54.65724, 25.435389]]),IMG('uz_4_10.webp',[[54.575605, 25.309297], [54.616443, 25.372333]]),IMG('uz_4_11.webp',[[54.575605, 25.372333], [54.616443, 25.435389]])]),
+ sudImg:L.layerGroup([IMG('sud_bp_00.webp',[[54.797303, 25.055241], [54.824803, 25.092873]]),IMG('sud_bp_01.webp',[[54.797303, 25.092873], [54.824803, 25.130505]]),IMG('sud_bp_10.webp',[[54.769786, 25.055241], [54.797303, 25.092873]]),IMG('sud_bp_11.webp',[[54.769786, 25.092873], [54.797303, 25.130505]])]),
+ vtImg:L.layerGroup([IMG('vt_1_00.webp',[[54.93043, 24.851275], [55.046336, 25.30154]]),IMG('vt_1_01.webp',[[54.93043, 25.30154], [55.046336, 25.751804]]),IMG('vt_1_10.webp',[[54.814123, 24.851275], [54.93043, 25.30154]]),IMG('vt_1_11.webp',[[54.814123, 25.30154], [54.93043, 25.751804]]),IMG('vt_2_00.webp',[[54.718341, 24.885216], [54.841055, 25.321598]]),IMG('vt_2_01.webp',[[54.718341, 25.321598], [54.841055, 25.758093]]),IMG('vt_2_10.webp',[[54.595254, 24.885216], [54.718341, 25.321598]]),IMG('vt_2_11.webp',[[54.595254, 25.321598], [54.718341, 25.758093]]),IMG('vt_3_00.webp',[[54.580916, 25.028168], [54.698841, 25.395311]]),IMG('vt_3_01.webp',[[54.580916, 25.395311], [54.698841, 25.762566]]),IMG('vt_3_10.webp',[[54.462648, 25.028168], [54.580916, 25.395311]]),IMG('vt_3_11.webp',[[54.462648, 25.395311], [54.580916, 25.762566]])]),
+ vtPrio:L.layerGroup([IMG('vt_prio_00.webp',[[54.852749, 24.851189], [55.046316, 25.154991]]),IMG('vt_prio_01.webp',[[54.852749, 25.154991], [55.046316, 25.458794]]),IMG('vt_prio_02.webp',[[54.852749, 25.458794], [55.046316, 25.762596]]),IMG('vt_prio_10.webp',[[54.658166, 24.851189], [54.852749, 25.154991]]),IMG('vt_prio_11.webp',[[54.658166, 25.154991], [54.852749, 25.458794]]),IMG('vt_prio_12.webp',[[54.658166, 25.458794], [54.852749, 25.762596]]),IMG('vt_prio_20.webp',[[54.462646, 24.851189], [54.658166, 25.154991]]),IMG('vt_prio_21.webp',[[54.462646, 25.154991], [54.658166, 25.458794]]),IMG('vt_prio_22.webp',[[54.462646, 25.458794], [54.658166, 25.762596]]),IMG('vt_prio_nem_00.webp',[[54.850735, 25.421316], [54.880065, 25.491395]]),IMG('vt_prio_nem_01.webp',[[54.850735, 25.491395], [54.880065, 25.561502]]),IMG('vt_prio_nem_10.webp',[[54.821368, 25.421316], [54.850735, 25.491395]]),IMG('vt_prio_nem_11.webp',[[54.821368, 25.491395], [54.850735, 25.561502]])]),
+ vtAglo:L.layerGroup([IMG('vt_aglo_nem_00.webp',[[54.859018, 25.398106], [54.89704, 25.489699]]),IMG('vt_aglo_nem_01.webp',[[54.859018, 25.489699], [54.89704, 25.581319]]),IMG('vt_aglo_nem_10.webp',[[54.820961, 25.398106], [54.859018, 25.489699]]),IMG('vt_aglo_nem_11.webp',[[54.820961, 25.489699], [54.859018, 25.581319]]),IMG('vt_aglo_skr_00.webp',[[54.611944, 25.307515], [54.649525, 25.39841]]),IMG('vt_aglo_skr_01.webp',[[54.611944, 25.39841], [54.649525, 25.48933]]),IMG('vt_aglo_skr_10.webp',[[54.574328, 25.307515], [54.611944, 25.39841]]),IMG('vt_aglo_skr_11.webp',[[54.574328, 25.39841], [54.611944, 25.48933]])])};
+function imgOpacity(v){for(const g of Object.values(IMGS))g.eachLayer(l=>l.setOpacity(v))}
 const LAYERS=[
  ['hits','Rasti sklypai',hitLayer,0,1],['zones','BP zonos (paieškos)',zoneLayer,0],['proj','FPP / DP (paieškos)',projLayer,0],
  ['rc','Sklypų ribos',rcParcels,15],
@@ -295,18 +326,20 @@ const LAYERS=[
  ['fpp','FPP (ŽPDRIS)',L.tileLayer.wms(SRC.zpWms,{layers:'ZPDRIS:SPR_ZSF_RIBA',format:'image/png',transparent:true,minZoom:13,maxZoom:20,opacity:.85,pane:'img'}),13],
  ['bpC','Vilniaus m. BP',bpCityImg,0],['bpD','BP (TPDR)',bpDistImg,0],
  ['bpRib','BP ribos (TPDR)',new Dyn(SRC.dpG,{layers:'show:207,209,67,54,41,27,13',opacity:.9}),0],
- ['bpA','BP sprendiniai aplink',bpLayer,0]
+ ['bpA','BP sprendiniai aplink',bpLayer,0],
+ ['uzImg','U zonų BP brėžinys',IMGS.uzImg,0],['sudImg','Sudervės BP brėžinys',IMGS.sudImg,0],
+ ['vtImg','Vandentvarkos spec. planas',IMGS.vtImg,0],['vtPrio','Vandentvarkos prioritetai',IMGS.vtPrio,0],['vtAglo','Nuotekų aglomeracijos',IMGS.vtAglo,0]
 ];
 function lyrUi(){const z=map.getZoom();$('#lyrBtns').innerHTML=LAYERS.map(([k,n,l,mz])=>`<button class="tg ${map.hasLayer(l)?'on':''}" data-k="${k}" title="${mz?'Matoma nuo mastelio '+mz:''}">${n}${mz&&z<mz?' <small>🔍</small>':''}</button>`).join('');
  const hid=LAYERS.filter(([k,n,l,mz])=>map.hasLayer(l)&&mz&&z<mz).map(x=>x[1]);$('#lyrNote').textContent=hid.length?'Priartinkite, kad matytumėte: '+hid.join(', '):'';
  $('#lyrBtns').querySelectorAll('button').forEach(b=>b.onclick=()=>{const it=LAYERS.find(x=>x[0]===b.dataset.k);map.hasLayer(it[2])?map.removeLayer(it[2]):it[2].addTo(map);lyrUi()})}
-map.on('zoomend',lyrUi);
+map.on('zoomend',lyrUi);$('#imgOp').oninput=e=>imgOpacity(+e.target.value);
 L.control.scale({imperial:false}).addTo(map);
 const leg=L.control({position:'bottomright'});leg.onAdd=()=>{const d=L.DomUtil.create('div','leg');d.innerHTML='<b>Sklypo dalis zonoje</b><br><i style="background:#b91c1c"></i>≥ 90 %<br><i style="background:#ea580c"></i>50–90 %<br><i style="background:#facc15"></i>&lt; 50 %';return d};leg.addTo(map);
 
 /* ============================== zonų pasirinkimas ============================== */
 function fillZones(el,list,name){el.innerHTML=list.map(([c,l,col,off])=>`<label><input type="checkbox" name="${name}" value="${c}" ${off?'':'checked'}><i style="background:${col}"></i><span><span class="mono">${c}</span> – ${esc(l)}</span></label>`).join('')}
-fillZones($('#zCity'),CITY_ZONES,'zc');fillZones($('#zDist'),DIST_ZONES,'zd');
+fillZones($('#zCity'),CITY_ZONES,'zc');fillZones($('#zDist'),DIST_ZONES,'zd');for(const d of DETAIL)fillZones($('#'+d.el),d.list,d.name);
 document.querySelectorAll('.lnk[data-t]').forEach(a=>a.onclick=()=>$('#'+a.dataset.t).classList.toggle('open'));
 const picked=n=>[...document.querySelectorAll(`input[name=${n}]:checked`)].map(i=>i.value);
 const zoneColor=(code)=>(CITY_ZONES.find(z=>z[0]===code)||DIST_ZONES.find(z=>z[0]===code)||[0,0,'#f0932b'])[2];
@@ -317,8 +350,19 @@ let rxChecked=false,listTab='akt',projChecked=false,stopFlag=false,busy=false,re
 function prog(done,total,msg){$('#bar div').style.width=(total?Math.min(100,done/total*100):0)+'%';if(msg)$('#status').textContent=msg}
 const inList=a=>a.map(v=>"'"+v.replace(/'/g,"''")+"'").join(',');
 
+const detCache={};let COVER=[];
+async function loadDetail(d){if(detCache[d.key])return detCache[d.key];
+ const r=await fetch(d.file+'?v=15');if(!r.ok)throw new Error('Nepavyko įkelti '+d.file);const j=await r.json();
+ const bound=j.bound.map(x=>[x]);
+ return detCache[d.key]={bound,bb:bboxOf(bound.flat()),z:j.z.map(f=>({code:f[0],mp:[f.slice(1)]}))}}
 async function loadZones(env){
- const zones=[];const geo={returnGeometry:true,outSR:3346,maxAllowableOffset:0.5,geometryPrecision:2};
+ const zones=[];COVER=[];
+ for(const d of DETAIL){if(!$('#use_'+d.key).checked)continue;
+  prog(0,1,'Įkeliamos '+d.plan+' zonos…');const D=await loadDetail(d);COVER.push({mp:D.bound,bb:D.bb});
+  const codes=picked(d.name);
+  for(const f of D.z){if(!codes.includes(f.code))continue;const bb=bboxOf(f.mp.flat());
+   if(env&&(bb[2]<env[0]||bb[0]>env[2]||bb[3]<env[1]||bb[1]>env[3]))continue;
+   const it=d.list.find(x=>x[0]===f.code)||[];zones.push({plan:d.plan,sav:'Vilniaus r. sav.',code:f.code,nr:'',mp:f.mp,det:d.key,label:it[1],col:it[2]})}}const geo={returnGeometry:true,outSR:3346,maxAllowableOffset:0.5,geometryPrecision:2};
  const spatial=env?{geometry:env.join(','),geometryType:'esriGeometryEnvelope',inSR:3346,spatialRel:'esriSpatialRelIntersects'}:{};
  if($('#useCity').checked){const codes=picked('zc');if(codes.length){
   prog(0,1,'Įkeliamos Vilniaus m. BP zonos…');
@@ -333,7 +377,7 @@ async function loadZones(env){
 
 function drawZones(zones){zoneLayer.clearLayers();
  for(const z of zones){const ll=z.mp.map(poly=>poly.map(r=>r.map(p=>toLL(p[0],p[1]))));
-  L.polygon(ll,{color:zoneColor(z.code),weight:1,fillOpacity:.18,interactive:false}).addTo(zoneLayer)}
+  L.polygon(ll,{color:z.col||zoneColor(z.code),weight:1,fillOpacity:.18,interactive:false}).addTo(zoneLayer)}
  if(!map.hasLayer(zoneLayer))zoneLayer.addTo(map)}
 
 function tilesFor(zones,size,env){const set=new Map();
@@ -346,7 +390,11 @@ function analyse(f,zones,idx){
  const pm=esriToMulti(rings);const pa=multiArea(pm);if(!(pa>0))return null;
  const bb=bboxOf(pm.flat());const cand=idx.search(bb[0],bb[1],bb[2],bb[3]);if(!cand.length)return null;
  let inter=0;const byZone=[];
- for(const k of cand){const z=zones[k];if(a.sav_pavadinimas&&z.sav!==a.sav_pavadinimas)continue; /* miesto BP – tik miesto sklypams, rajono – tik rajono */
+ /* detalesnis rajono dalies BP (U zonų, Sudervės) turi viršenybę prieš 2009 m. rajono BP */
+ let cov=0;for(const c of COVER){if(c.bb[2]<bb[0]||c.bb[0]>bb[2]||c.bb[3]<bb[1]||c.bb[1]>bb[3])continue;
+  const cl=clipMulti(c.mp,[bb[0]-1,bb[1]-1,bb[2]+1,bb[3]+1]);if(!cl.length)continue;try{cov+=multiArea(polygonClipping.intersection(pm,cl))}catch(e){}}
+ const skipDist=cov>pa*0.5;
+ for(const k of cand){const z=zones[k];if(a.sav_pavadinimas&&z.sav!==a.sav_pavadinimas)continue;if(skipDist&&z.plan==='Vilniaus r. BP')continue; /* miesto BP – tik miesto sklypams, rajono – tik rajono */
   const cl=clipMulti(z.mp,[bb[0]-1,bb[1]-1,bb[2]+1,bb[3]+1]);if(!cl.length)continue;
   let ia=0;try{ia=multiArea(polygonClipping.intersection(pm,cl))}catch(e){/* atsarginis įvertinimas pagal viršūnes */
    const pts=pm.flat(2);let n=0;for(const p of pts)if(cl.some(poly=>pip(p[0],p[1],poly[0])))n++;ia=pa*n/pts.length}
@@ -354,7 +402,7 @@ function analyse(f,zones,idx){
  if(inter<=0.01)return null;byZone.sort((x,y)=>y[1]-x[1]);const z=byZone[0][0];
  return {id:a.objectid,kad:a.kadastro_nr||'',unik:a.unikalus_nr||'',sav:a.sav_pavadinimas||'',sen:a.seniunijos_pavad||'',
   ha:+a.skl_plotas||null,geoHa:pa/1e4,inHa:Math.min(inter,pa)/1e4,pct:Math.min(100,inter/pa*100),
-  plan:z.plan,code:z.code,zones:[...new Set(byZone.map(([zz])=>zz.code))].join(', '),mata:a.mata_tip,rings:pm}}
+  plan:z.plan,code:z.code,lbl:z.label||'',zones:[...new Set(byZone.map(([zz])=>zz.code))].join(', '),mata:a.mata_tip,rings:pm}}
 
 /* ============================== FPP / DP projektai ============================== */
 async function wfsAll(src,b){const out=[],n=1000;for(let st=0;;st+=n){if(stopFlag)throw new Error('Sustabdyta');
@@ -486,7 +534,7 @@ function render(fit){
  $('#sum').innerHTML=results.length?`${listTab==='akt'?'Aktualūs':'Su projektais'}: <b>${rows.length}</b> sklypų · bendras plotas <b>${nf(totHa)} ha</b>, iš jo zonose ${nf(inHa)} ha${projChecked?'':' · <span class="note">FPP / DP netikrinta – visi sklypai sąraše „Aktualūs“</span>'}`:'';
  const th=(k,t,n)=>`<th data-k="${k}" class="${n?'n':''}">${t}${sortKey===k?(sortDir<0?' ▾':' ▴'):''}</th>`;
  $('#list').innerHTML=rows.length?`<table><thead><tr>${th('kad','Kadastro Nr.')}${th('ha','Plotas, ha',1)}${th('pct','Zonoje, %',1)}${th('code','Zona')}${th('sen','Seniūnija')}${th('rtot','Apribota, %',1)}<th>Projektai</th></tr></thead><tbody>${
-  rows.slice(0,3000).map(r=>`<tr data-id="${r.id}" class="${r.id===selId?'sel':''}"><td class="mono">${esc(r.kad)}</td><td class="n">${nf(r.ha??r.geoHa,4)}</td><td class="n">${nf(r.pct,1)}</td><td class="mono" title="${esc(zoneLabel(r.code))}">${esc(r.zones)}</td><td>${esc(r.sen)}</td><td class="n">${rxCell(r)}</td><td>${projCell(r)}</td></tr>`).join('')}</tbody></table>${rows.length>3000?'<div class="note" style="padding:6px">Sąraše rodomi pirmi 3000 – visi įtraukiami į eksportą.</div>':''}`:(results.length?'<div class="note" style="padding:10px">Pagal filtrus sklypų nėra.</div>':'');
+  rows.slice(0,3000).map(r=>`<tr data-id="${r.id}" class="${r.id===selId?'sel':''}"><td class="mono">${esc(r.kad)}</td><td class="n">${nf(r.ha??r.geoHa,4)}</td><td class="n">${nf(r.pct,1)}</td><td class="mono" title="${esc((r.lbl||zoneLabel(r.code)))}">${esc(r.zones)}</td><td>${esc(r.sen)}</td><td class="n">${rxCell(r)}</td><td>${projCell(r)}</td></tr>`).join('')}</tbody></table>${rows.length>3000?'<div class="note" style="padding:6px">Sąraše rodomi pirmi 3000 – visi įtraukiami į eksportą.</div>':''}`:(results.length?'<div class="note" style="padding:10px">Pagal filtrus sklypų nėra.</div>':'');
  $('#list').querySelectorAll('th').forEach(h=>h.onclick=()=>{const k=h.dataset.k;sortDir=sortKey===k?-sortDir:(k==='kad'||k==='sen'||k==='code'?1:-1);sortKey=k;render(false)});
  $('#list').querySelectorAll('tbody tr').forEach(tr=>tr.onclick=()=>select(+tr.dataset.id,true));
  ['#xlsxBtn','#gjBtn','#kmlBtn','#csvBtn'].forEach(b=>$(b).disabled=!rows.length);
@@ -503,7 +551,7 @@ function select(id,zoom){selId=id;const r=results.find(x=>x.id===id);const pg=po
   <tr><td>Geometrinis plotas</td><td>${nf(r.geoHa,4)} ha</td></tr>
   <tr><td>Zonoje</td><td><b>${nf(r.pct,1)} %</b> (${nf(r.inHa,4)} ha)</td></tr>
   <tr><td>Planas</td><td>${esc(r.plan)}</td></tr>
-  <tr><td>Zona</td><td>${esc(r.zones)} – ${esc(zoneLabel(r.code))}</td></tr>
+  <tr><td>Zona</td><td>${esc(r.zones)} – ${esc((r.lbl||zoneLabel(r.code)))}</td></tr>
   <tr><td>Savivaldybė</td><td>${esc(r.sav)}</td></tr><tr><td>Seniūnija</td><td>${esc(r.sen)}</td></tr></table>
   ${r.proj?projPopup(r):'<div class="note">FPP / DP netikrinta</div>'}
   <div style="margin-top:4px"><b>Apribojimai:</b> ${r.rx?`${nf(r.rx.tot,0)} % sklypo (${esc(rxTxt(r))})`:'netikrinta'}<br><span class="note">RC registruotas SŽNS ir kultūros paveldą tikrinkite sluoksniais „Apsaugos zonos (SŽNS)“, „Kultūros paveldas“ arba NTR išraše</span></div>
@@ -554,11 +602,11 @@ async function bpAround(){if(bpBusy)return;bpBusy=true;$('#bpBtn').disabled=true
 function fname(ext){const d=new Date();return `zu_sklypai_${listTab==='akt'?'aktualus':'su_projektais'}_${d.toISOString().slice(0,10)}.${ext}`}
 function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 const rowObj=r=>({'Kadastro Nr.':r.kad,'Unikalus Nr.':r.unik,'Savivaldybė':r.sav,'Seniūnija':r.sen,'Plotas RC, ha':r.ha,'Geometrinis plotas, ha':+r.geoHa.toFixed(4),
- 'Plotas zonoje, ha':+r.inHa.toFixed(4),'Dalis zonoje, %':+r.pct.toFixed(1),'Bendrasis planas':r.plan,'Zona (didžiausia dalis)':r.code,'Zonos aprašymas':zoneLabel(r.code),'Visos kertamos zonos':r.zones,'Projektai sklype':r.proj?projTxt(pIn(r))||'nėra':'netikrinta','Projektai šalia':r.proj?projTxt(pNear(r))||'nėra':'netikrinta','Apribota, %':r.rx?+r.rx.tot.toFixed(0):'netikrinta','Apribojimai':rxTxt(r),'Nuoroda':OLD_MAP+encodeURIComponent(r.kad)});
+ 'Plotas zonoje, ha':+r.inHa.toFixed(4),'Dalis zonoje, %':+r.pct.toFixed(1),'Bendrasis planas':r.plan,'Zona (didžiausia dalis)':r.code,'Zonos aprašymas':(r.lbl||zoneLabel(r.code)),'Visos kertamos zonos':r.zones,'Projektai sklype':r.proj?projTxt(pIn(r))||'nėra':'netikrinta','Projektai šalia':r.proj?projTxt(pNear(r))||'nėra':'netikrinta','Apribota, %':r.rx?+r.rx.tot.toFixed(0):'netikrinta','Apribojimai':rxTxt(r),'Nuoroda':OLD_MAP+encodeURIComponent(r.kad)});
 $('#xlsxBtn').onclick=()=>{const rows=filtered().map(rowObj);const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[16,16,18,18,12,12,12,12,16,14,40,18,40,40,10,40,60].map(w=>({wch:w}));
  ws['!autofilter']={ref:ws['!ref']};const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,listTab==='akt'?'Aktualūs':'Su projektais');
  const info=[['Ž. ū. paskirties sklypai urbanizuotose / urbanizuojamose teritorijose'],['Sudaryta',new Date().toLocaleString('lt-LT')],['Filtrai',`dalis zonoje ≥ ${$('#minPct').value} %, plotas ≥ ${$('#minHa').value} ha`],
-  ['Vilniaus m. BP zonos',$('#useCity').checked?picked('zc').join(', '):'neįtraukta'],['Vilniaus r. BP zonos',$('#useDist').checked?picked('zd').join(', '):'neįtraukta'],['Sąrašas',listTab==='akt'?'Aktualūs (be FPP ir DP sklype)':'Su projektais (FPP arba DP sklype)'],['Apribojimai',rxChecked?`${RESTR.map(c=>c.label).join('; ')}. Filtras: apribota ≤ ${$('#maxRx').value} %. RC registruotos SŽNS ir kultūros paveldas automatiškai netikrinti (paslaugos neteikia geometrijos).`:'netikrinta'],['FPP / DP patikra',projChecked?`ŽPDRIS (ŽSFP), TPDRIS (rengiami DP), TPDR (patvirtinti DP); gretimai ≤ ${nearM()} m; filtras: ${$('#projF').selectedOptions[0].text}`:'netikrinta'],
+  ['Vilniaus m. BP zonos',$('#useCity').checked?picked('zc').join(', '):'neįtraukta'],['Vilniaus r. BP zonos',$('#useDist').checked?picked('zd').join(', '):'neįtraukta'],...DETAIL.map(d=>[d.plan+' zonos',$('#use_'+d.key).checked?picked(d.name).join(', ')+' (atpažinta iš brėžinių)':'neįtraukta']),['Sąrašas',listTab==='akt'?'Aktualūs (be FPP ir DP sklype)':'Su projektais (FPP arba DP sklype)'],['Apribojimai',rxChecked?`${RESTR.map(c=>c.label).join('; ')}. Filtras: apribota ≤ ${$('#maxRx').value} %. RC registruotos SŽNS ir kultūros paveldas automatiškai netikrinti (paslaugos neteikia geometrijos).`:'netikrinta'],['FPP / DP patikra',projChecked?`ŽPDRIS (ŽSFP), TPDRIS (rengiami DP), TPDR (patvirtinti DP); gretimai ≤ ${nearM()} m; filtras: ${$('#projF').selectedOptions[0].text}`:'netikrinta'],
   ['Šaltiniai','RC atviri sklypų duomenys (maps.planuojustatau.lt), Vilniaus m. BP (atviras.vplanas.lt), TPDR sprendiniai ir ribos (tpdr.planuojustatau.lt), TPDRIS ribos (tpdris.planuojustatau.lt), ŽPDRIS WFS (geoportal.lt)'],
   ['Pastaba','Preliminari analizė pagal viešus duomenis. Prieš sprendimus tikrinti galiojančius TPD ir NTR duomenis.']];
  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(info),'Informacija');XLSX.writeFile(wb,fname('xlsx'))};
