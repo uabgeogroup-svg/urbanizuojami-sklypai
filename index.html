@@ -356,7 +356,9 @@ async function loadDetail(d){if(detCache[d.key])return detCache[d.key];
  const r=await fetch(d.file+'?v=15');if(!r.ok)throw new Error('Nepavyko įkelti '+d.file);const j=await r.json();
  const bound=j.bound.map(x=>[x]);
  return detCache[d.key]={bound,bb:bboxOf(bound.flat()),z:j.z.map(f=>({code:f[0],mp:[f.slice(1)]}))}}
+let zoneErr=[];
 async function loadZones(env){
+ zoneErr=[];
  const zones=[];COVER=[];
  for(const d of DETAIL){if(!$('#use_'+d.key).checked)continue;
   prog(0,1,'Įkeliamos '+d.plan+' zonos…');const D=await loadDetail(d);COVER.push({mp:D.bound,bb:D.bb});
@@ -367,11 +369,11 @@ async function loadZones(env){
  const spatial=env?{geometry:env.join(','),geometryType:'esriGeometryEnvelope',inSR:3346,spatialRel:'esriSpatialRelIntersects'}:{};
  if($('#useCity').checked){const codes=picked('zc');if(codes.length){
   prog(0,1,'Įkeliamos Vilniaus m. BP zonos…');
-  const f=await queryAll(SRC.city,{where:`FUNKC_ZON IN (${inList(codes)})`,outFields:'OBJECTID,FUNKC_ZON,FUNKC_NR,KVAR_NR,SENIUNIJA',orderByFields:'OBJECTID',...geo,...spatial},1000);
+  let f=[];try{f=await queryAll(SRC.city,{where:`FUNKC_ZON IN (${inList(codes)})`,outFields:'OBJECTID,FUNKC_ZON,FUNKC_NR,KVAR_NR,SENIUNIJA',orderByFields:'OBJECTID',...geo,...spatial},1000)}catch(e){zoneErr.push('Vilniaus m. BP ('+e.message+')')}
   for(const x of f)if(x.geometry?.rings)zones.push({plan:'Vilniaus m. BP',sav:'Vilniaus m. sav.',code:x.attributes.FUNKC_ZON,nr:x.attributes.FUNKC_NR||'',mp:esriToMulti(x.geometry.rings)})}}
  if($('#useDist').checked){const codes=picked('zd');if(codes.length){
   prog(0,1,'Įkeliamos Vilniaus r. BP zonos…');
-  const f=await queryAll(SRC.dist,{where:`TPD_NR='T00049272' AND NR IN (${inList(codes)})`,outFields:'OBJECTID,NR,FUNKC_PR',orderByFields:'OBJECTID',...geo,...spatial},2000);
+  let f=[];try{f=await queryAll(SRC.dist,{where:`TPD_NR='T00049272' AND NR IN (${inList(codes)})`,outFields:'OBJECTID,NR,FUNKC_PR',orderByFields:'OBJECTID',...geo,...spatial},2000)}catch(e){zoneErr.push('Vilniaus r. BP ('+e.message+')')}
   for(const x of f)if(x.geometry?.rings)zones.push({plan:'Vilniaus r. BP',sav:'Vilniaus r. sav.',code:x.attributes.NR,nr:x.attributes.FUNKC_PR||'',mp:esriToMulti(x.geometry.rings)})}}
  for(const z of zones){z.bb=bboxOf(z.mp.flat());z.area=multiArea(z.mp)}
  return zones.filter(z=>z.mp.length)}
@@ -502,7 +504,7 @@ async function run(onlyView){
   else{for(const r of results)r.rx=null;rxChecked=false}
   for(const r of results)r.rtot=r.rx?r.rx.tot:null;
   const sec=((performance.now()-t0)/1000).toFixed(0);
-  prog(1,1,`${stopFlag?'Sustabdyta. ':''}Baigta per ${sec} s. Patikrinta ž. ū. sklypų: ${parcels}, kertančių zonas: ${results.length}.${projMsg}`);
+  prog(1,1,`${stopFlag?'Sustabdyta. ':''}Baigta per ${sec} s. Patikrinta ž. ū. sklypų: ${parcels}, kertančių zonas: ${results.length}.${projMsg}${zoneErr.length?' ⚠ Neįkelta (serveris neatsakė): '+zoneErr.join('; '):''}`);
   render(true);
  }catch(e){$('#status').textContent='Klaida: '+e.message;}
  finally{busy=false;$('#runBtn').disabled=$('#viewBtn').disabled=false;$('#stopBtn').disabled=true}}
